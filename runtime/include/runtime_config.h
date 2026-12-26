@@ -49,6 +49,8 @@ struct RuntimeUserConfig {
     std::optional<std::string> displayMode;
     std::optional<uint32_t> frameInterpolationFps;
     std::optional<bool> metalFxSpatialUpscaling;
+    std::optional<std::string> dlssMode;
+    std::optional<uint32_t> dlssGeneratedFrames;
     std::optional<bool> skipUnreadyPipelines;
     std::optional<bool> vsync;
     std::optional<bool> gxWorker;
@@ -92,6 +94,7 @@ struct RuntimeUserConfig {
     std::optional<std::string> discordClientId;
     std::optional<std::string> nandRoot;
     std::optional<std::string> dvdRoot;
+    std::optional<std::string> dlssRoot;
     // The one canonical Retro Rewind installation, owned and updated by the frontend. Setup records
     // it here instead of copying the pack, so an asset-only update is visible on the next launch.
     std::optional<std::string> retroRewindRoot;
@@ -177,6 +180,17 @@ inline bool IsSupportedDisplayMode(std::string_view value) {
         "windowed", "borderless", "exclusive",
     };
     return std::find(values.begin(), values.end(), value) != values.end();
+}
+
+inline bool IsSupportedDlssMode(std::string_view value) {
+    static constexpr std::array<std::string_view, 6> values{
+        "off", "dlaa", "quality", "balanced", "performance", "ultra_performance",
+    };
+    return std::find(values.begin(), values.end(), value) != values.end();
+}
+
+inline bool IsSupportedDlssGeneratedFrames(uint32_t value) {
+    return value <= 5;
 }
 
 inline bool IsSupportedFrameInterpolationFps(uint32_t value) {
@@ -339,6 +353,9 @@ inline void EnsureConfigFile() {
               "[paths]\n"
               "# dvd_root = \"D:\\\\MarioKartWii\\\\DATA\"\n"
               "# nand_root = \"D:\\\\WiiNand\"\n"
+              "# Folder with NVIDIA's nvngx_dlss.dll and nvngx_dlssg.dll. Without it they\n"
+              "# are looked for next to the game.\n"
+              "# dlss_root = \"D:\\\\DLSS\"\n"
               "# retro_rewind_root = \"D:\\\\RetroRewind\\\\RetroRewind6\"\n"
               "# overlay_roots = [\"D:\\\\RetroRewind\"]\n";
     RuntimeHostFile::WriteAtomically(path, output.str(), false);
@@ -488,6 +505,14 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
     }
     config.metalFxSpatialUpscaling =
         FindConfigValue<bool>(document, "video", "metalfx_spatial_upscaling");
+    if (auto value = FindConfigValue<std::string>(document, "video", "dlss");
+        value && IsSupportedDlssMode(*value)) {
+        config.dlssMode = *value;
+    }
+    if (auto value = FindConfigUint(document, "video", "dlss_generated_frames");
+        value && IsSupportedDlssGeneratedFrames(*value)) {
+        config.dlssGeneratedFrames = *value;
+    }
     config.skipUnreadyPipelines = FindConfigValue<bool>(document, "video", "skip_unready_pipelines");
     config.vsync = FindConfigValue<bool>(document, "video", "vsync");
     config.gxWorker = FindConfigValue<bool>(document, "video", "gx_worker");
@@ -539,6 +564,7 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
 
     config.nandRoot = FindConfigValue<std::string>(document, "paths", "nand_root");
     config.dvdRoot = FindConfigValue<std::string>(document, "paths", "dvd_root");
+    config.dlssRoot = FindConfigValue<std::string>(document, "paths", "dlss_root");
     config.retroRewindRoot = FindConfigValue<std::string>(document, "paths", "retro_rewind_root");
     if (auto roots = FindConfigValue<std::vector<std::string>>(document, "paths", "overlay_roots")) {
         for (auto& root : *roots) {
@@ -737,6 +763,22 @@ inline bool SetFrameInterpolationFps(uint32_t value) {
 inline bool SetMetalFxSpatialUpscaling(bool value) {
     Mutable().metalFxSpatialUpscaling = value;
     return WriteSetting("video", "metalfx_spatial_upscaling", value ? "true" : "false");
+}
+
+inline bool SetDlssMode(std::string value) {
+    if (!IsSupportedDlssMode(value)) {
+        return false;
+    }
+    Mutable().dlssMode = value;
+    return WriteSetting("video", "dlss", FormatString(value));
+}
+
+inline bool SetDlssGeneratedFrames(uint32_t value) {
+    if (!IsSupportedDlssGeneratedFrames(value)) {
+        return false;
+    }
+    Mutable().dlssGeneratedFrames = value;
+    return WriteSetting("video", "dlss_generated_frames", std::to_string(value));
 }
 
 inline bool SetDisplayMode(std::string value) {
@@ -990,6 +1032,16 @@ inline float ResolutionMultiplier(float fallback = 1.0f) {
     return std::max(0.0f, Get().resolutionMultiplier.value_or(fallback));
 }
 
+// NVIDIA DLSS Super Resolution: "off", "dlaa", "quality", "balanced", "performance" or "ultra_performance".
+inline std::string DlssMode(std::string fallback = "off") {
+    return Get().dlssMode.value_or(std::move(fallback));
+}
+
+// Frames NVIDIA DLSS generates between two of the game's, 0 to 5.
+inline uint32_t DlssGeneratedFrames(uint32_t fallback = 0) {
+    return Get().dlssGeneratedFrames.value_or(fallback);
+}
+
 inline bool MetalFxSpatialUpscaling(bool fallback = false) {
     return Get().metalFxSpatialUpscaling.value_or(fallback);
 }
@@ -1194,6 +1246,12 @@ inline std::filesystem::path ResolveRelativeToConfig(const std::string& value) {
 // The extracted DATA directory. Empty when nothing is configured.
 inline std::filesystem::path ResolvedDvdRoot() {
     const std::string configured = DvdRoot();
+    return configured.empty() ? std::filesystem::path{} : ResolveRelativeToConfig(configured);
+}
+
+// The folder with NVIDIA's DLSS libraries. Empty when none is configured.
+inline std::filesystem::path ResolvedDlssRoot() {
+    const std::string configured = Get().dlssRoot.value_or("");
     return configured.empty() ? std::filesystem::path{} : ResolveRelativeToConfig(configured);
 }
 

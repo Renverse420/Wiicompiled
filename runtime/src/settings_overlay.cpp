@@ -1430,7 +1430,7 @@ void DrawGraphicsSettings() {
     AuroraPictureTiming pictureTiming{};
     aurora_get_picture_timing(&pictureTiming);
     if (g_frameRate != 0 && pictureTiming.stride != 1) {
-        ImGui::TextColored(kWarnColor, "This PC can't keep up, so there are fewer pictures for now. A lower resolution "
+        ImGui::TextColored(kWarnColor, "This computer can't keep up, so there are fewer pictures for now. A lower resolution "
                                        "helps.");
     }
     ImGui::PopTextWrapPos();

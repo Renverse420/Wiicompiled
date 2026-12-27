@@ -73,6 +73,12 @@ int main() {
         if (!Require(config.frameInterpolationFps == std::optional<uint32_t>{fps},
                      "frame interpolation setting was not loaded")) return 1;
     }
+    for (const uint32_t ahead : {0u, 50u, 100u, 101u}) {
+        std::istringstream input("[video]\nframe_interpolation_ahead = " + std::to_string(ahead) + "\n");
+        const RuntimeUserConfig config = RuntimeConfigFile::ParseConfig(input, "interp_ahead.toml");
+        if (!Require(config.frameInterpolationAhead == (ahead <= 100 ? std::optional<uint32_t>{ahead} : std::nullopt),
+                     "how far pictures are ahead was not loaded, or too much was accepted")) return 1;
+    }
     for (const uint32_t fps : {2u, 30u, 60u, 1001u}) {
         // No more than the game's own rate, or absurd.
         std::istringstream input("[video]\nframe_interpolation_fps = " + std::to_string(fps) + "\n");

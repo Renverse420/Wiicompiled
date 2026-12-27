@@ -97,6 +97,7 @@ bool g_audioMixWorker = RuntimeConfigFile::AudioMixWorkerEnabled(true);
 bool g_attenuateMusicWhenMediaPlays = RuntimeConfigFile::AttenuateMusicWhenMediaPlays(false);
 // Pictures per second: 0 for the game's own 60, 1 for as many as the display shows, or a number of one's own.
 uint32_t g_frameRate = RuntimeConfigFile::FrameInterpolationFps(0);
+uint32_t g_picturesAhead = RuntimeConfigFile::FrameInterpolationAhead(0);
 int g_displayMode = [] {
     const std::string mode = RuntimeConfigFile::DisplayMode("windowed");
     if (mode == "borderless") {
@@ -1393,9 +1394,39 @@ void DrawGraphicsSettings() {
             aurora_set_display_mode(AURORA_DISPLAY_MODE_EXCLUSIVE);
         }
     }
+    struct DelayChoice {
+        uint32_t ahead;
+        const char* label;
+    };
+    static constexpr std::array<DelayChoice, 3> kDelayChoices{{
+        {0, "Smoothest"},
+        {50, "Shorter (8 ms less)"},
+        {100, "Shortest (17 ms less)"},
+    }};
+    ImGui::BeginDisabled(g_frameRate == 0);
+    // Between two of them, as from the configuration file, the next smoother one is named.
+    const auto delayChoice =
+        std::ranges::find_if(kDelayChoices.rbegin(), kDelayChoices.rend(),
+                             [](const DelayChoice& choice) { return choice.ahead <= g_picturesAhead; });
+    if (ImGui::BeginCombo("Delay", delayChoice->label)) {
+        for (const auto& choice : kDelayChoices) {
+            const bool selected = choice.ahead == delayChoice->ahead;
+            if (ImGui::Selectable(choice.label, selected) && !selected) {
+                g_picturesAhead = choice.ahead;
+                aurora_set_frame_interpolation_ahead(static_cast<float>(g_picturesAhead) / 100.0f);
+                RuntimeConfigFile::SetFrameInterpolationAhead(g_picturesAhead);
+            }
+            if (selected) {
+                ImGui::SetItemDefaultFocus();
+            }
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + Scaled(380.0f));
     ImGui::TextDisabled("More than 60: the game still takes 60 steps a second, and every picture shows the moment it is "
-                        "seen at. \"My monitor\" is the smoothest.");
+                        "seen at. \"My monitor\" is the smoothest. A shorter delay shows where things are about to "
+                        "be, so they can overshoot a little when they change direction.");
     AuroraPictureTiming pictureTiming{};
     aurora_get_picture_timing(&pictureTiming);
     if (g_frameRate != 0 && pictureTiming.stride != 1) {
@@ -2228,6 +2259,7 @@ void InitializeRuntimeSettings() noexcept {
     aurora_set_metalfx_spatial(g_metalFxSpatialUpscaling);
 #endif
     aurora_set_frame_interpolation_fps(g_frameRate);
+    aurora_set_frame_interpolation_ahead(static_cast<float>(g_picturesAhead) / 100.0f);
     aurora_set_scene_layout(kSceneDepthStart, kUnitsPerMeter);
     aurora_set_dlss_mode(g_dlssMode->mode);
     aurora_set_dlss_generated_frames(g_dlssGeneratedFrames);

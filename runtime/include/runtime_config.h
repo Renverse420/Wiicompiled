@@ -48,6 +48,7 @@ struct RuntimeUserConfig {
     std::optional<std::string> graphicsApi;
     std::optional<std::string> displayMode;
     std::optional<uint32_t> frameInterpolationFps;
+    std::optional<uint32_t> frameInterpolationAhead;
     std::optional<bool> metalFxSpatialUpscaling;
     std::optional<std::string> dlssMode;
     std::optional<uint32_t> dlssGeneratedFrames;
@@ -198,6 +199,11 @@ inline bool IsSupportedFrameInterpolationFps(uint32_t value) {
     return value <= 1 || (value > 60 && value <= 1000);
 }
 
+// How far ahead of the game the pictures between its steps are, in hundredths of a step.
+inline bool IsSupportedFrameInterpolationAhead(uint32_t value) {
+    return value <= 100;
+}
+
 inline std::optional<std::filesystem::path> ExecutableDirectory() {
 #ifdef _WIN32
     std::wstring buffer(MAX_PATH, L'\0');
@@ -312,6 +318,7 @@ inline void EnsureConfigFile() {
               "force_aspect = false\n"
               "resolution_multiplier = 1.0\n"
               "frame_interpolation_fps = 0\n"
+              "frame_interpolation_ahead = 0\n"
               "display_mode = \"windowed\"\n"
               "graphics_api = \"auto\"\n"
               "skip_unready_pipelines = true\n"
@@ -503,6 +510,10 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
     if (auto value = FindConfigUint(document, "video", "frame_interpolation_fps");
         value && IsSupportedFrameInterpolationFps(*value)) {
         config.frameInterpolationFps = *value;
+    }
+    if (auto value = FindConfigUint(document, "video", "frame_interpolation_ahead");
+        value && IsSupportedFrameInterpolationAhead(*value)) {
+        config.frameInterpolationAhead = *value;
     }
     config.metalFxSpatialUpscaling =
         FindConfigValue<bool>(document, "video", "metalfx_spatial_upscaling");
@@ -759,6 +770,14 @@ inline bool SetFrameInterpolationFps(uint32_t value) {
     }
     Mutable().frameInterpolationFps = value;
     return WriteSetting("video", "frame_interpolation_fps", std::to_string(value));
+}
+
+inline bool SetFrameInterpolationAhead(uint32_t value) {
+    if (!IsSupportedFrameInterpolationAhead(value)) {
+        return false;
+    }
+    Mutable().frameInterpolationAhead = value;
+    return WriteSetting("video", "frame_interpolation_ahead", std::to_string(value));
 }
 
 inline bool SetMetalFxSpatialUpscaling(bool value) {
@@ -1157,6 +1176,10 @@ inline uint32_t FrameInterpolationFps(uint32_t fallback = 0) {
     return Get().frameInterpolationFps.value_or(fallback);
 }
 
+inline uint32_t FrameInterpolationAhead(uint32_t fallback = 0) {
+    return Get().frameInterpolationAhead.value_or(fallback);
+}
+
 // Whether to skip draws whose graphics pipeline has not finished compiling yet.
 inline bool SkipUnreadyPipelines(bool fallback = true) {
     return Get().skipUnreadyPipelines.value_or(fallback);
@@ -1300,6 +1323,9 @@ inline void LogLoadedConfig() {
             }
             if (config.frameInterpolationFps) {
                 std::cout << " frame_interpolation_fps=" << *config.frameInterpolationFps;
+            }
+            if (config.frameInterpolationAhead) {
+                std::cout << " frame_interpolation_ahead=" << *config.frameInterpolationAhead;
             }
             if (config.skipUnreadyPipelines) {
                 std::cout << " skip_unready_pipelines=" << (*config.skipUnreadyPipelines ? "true" : "false");

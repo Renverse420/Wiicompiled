@@ -219,13 +219,7 @@ constexpr std::array<ResolutionItem, 8> kResolutions = {{
 constexpr std::array<uint32_t, 13> kFrameRates{0, AURORA_INTERPOLATION_DISPLAY_RATE, 75, 90, 100, 120, 144, 165, 180, 200,
                                                240, 300, 360};
 
-bool IsHighResolutionScale(float scale) {
-    return std::fabs(scale - 6.0f) < 0.001f || std::fabs(scale - 8.0f) < 0.001f;
-}
-
-bool IsHighFrameRateMode() {
-    return g_frameRate != 0;
-}
+constexpr ImVec4 kWarnColor{1.0f, 0.75f, 0.25f, 1.0f};
 
 // With Super Resolution the picture is as large as in the window, and DLSS picks the size to render at.
 bool DlssSetsResolution() {
@@ -257,12 +251,6 @@ void SetResolutionScale(float scale) {
     g_resolutionScale = scale;
     VISetFrameBufferScale(scale);
     RuntimeConfigFile::SetResolutionMultiplier(scale);
-}
-
-void LimitResolutionForFrameRate() {
-    if (IsHighFrameRateMode() && IsHighResolutionScale(g_resolutionScale)) {
-        SetResolutionScale(4.0f);
-    }
 }
 
 using ControllerNames::FindNativeButton;
@@ -1400,7 +1388,6 @@ void DrawGraphicsSettings() {
         GX_SYNC_INLINE();
         aurora_set_frame_interpolation_fps(g_frameRate);
         RuntimeConfigFile::SetFrameInterpolationFps(g_frameRate);
-        LimitResolutionForFrameRate();
         if (aurora_get_display_mode() == AURORA_DISPLAY_MODE_EXCLUSIVE) {
             // Re-apply exclusive mode so the display refresh tracks the new target.
             aurora_set_display_mode(AURORA_DISPLAY_MODE_EXCLUSIVE);
@@ -1409,6 +1396,12 @@ void DrawGraphicsSettings() {
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + Scaled(380.0f));
     ImGui::TextDisabled("More than 60: the game still takes 60 steps a second, and every picture shows the moment it is "
                         "seen at. \"My monitor\" is the smoothest.");
+    AuroraPictureTiming pictureTiming{};
+    aurora_get_picture_timing(&pictureTiming);
+    if (g_frameRate != 0 && pictureTiming.stride != 1) {
+        ImGui::TextColored(kWarnColor, "This PC can't keep up, so there are fewer pictures for now. A lower resolution "
+                                       "helps.");
+    }
     ImGui::PopTextWrapPos();
     ImGui::EndDisabled();
     DrawDlssSettings();
@@ -1517,7 +1510,6 @@ constexpr float kLatePresentMs = 1.0f;
 constexpr ImU32 kBusyColor = IM_COL32(255, 170, 60, 220);
 constexpr ImU32 kWaitColor = IM_COL32(110, 160, 255, 200);
 constexpr ImVec4 kHeaderColor{0.55f, 0.8f, 1.0f, 1.0f};
-constexpr ImVec4 kWarnColor{1.0f, 0.75f, 0.25f, 1.0f};
 
 struct StepSample {
     float ms = 0.0f;     // duration, also the plotted height
@@ -2089,11 +2081,7 @@ float DrawTopBar() {
     if (beginMenu(resolutionMenuLabel.c_str(), !dlssSetsResolution)) {
         for (const auto& resolution : kResolutions) {
             const bool selected = std::fabs(resolution.scale - g_resolutionScale) < 0.001f;
-            const bool disabled = IsHighFrameRateMode() && IsHighResolutionScale(resolution.scale);
-            ImGui::BeginDisabled(disabled);
-            const bool clicked = ImGui::MenuItem(resolution.label, nullptr, selected);
-            ImGui::EndDisabled();
-            if (clicked) {
+            if (ImGui::MenuItem(resolution.label, nullptr, selected)) {
                 SetResolutionScale(resolution.scale);
             }
         }
@@ -2239,7 +2227,6 @@ void InitializeRuntimeSettings() noexcept {
 #if defined(__APPLE__)
     aurora_set_metalfx_spatial(g_metalFxSpatialUpscaling);
 #endif
-    LimitResolutionForFrameRate();
     aurora_set_frame_interpolation_fps(g_frameRate);
     aurora_set_scene_layout(kSceneDepthStart, kUnitsPerMeter);
     aurora_set_dlss_mode(g_dlssMode->mode);

@@ -312,6 +312,10 @@ void BeginDisplayListRecording(uint32_t listAddr, uint32_t sizeBytes);
 // Flushes the shadow cursor/count back into guest memory and stops recording.
 void EndDisplayListRecording();
 
+// The model that has its position matrices at `address`, or 0 (gx_models.cpp). For frame interpolation, on the game
+// thread.
+uint32_t ModelOfMatrices(uint32_t address);
+
 // --- Helper Functions ---
 void WriteDisplayListData(uint32_t val, uint32_t sizeBytes);
 void BeginNextAuroraFrameWithRetry(std::chrono::milliseconds timeout = std::chrono::milliseconds(100));

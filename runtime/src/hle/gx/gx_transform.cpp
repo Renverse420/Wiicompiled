@@ -1,6 +1,7 @@
 // gx_transform.cpp - Viewport, Projection, and Matrix Functions
 #include "gx_stream_common.h"
 
+#include <aurora/gfx.h>
 #include <dolphin/gx/GXAurora.h>
 
 namespace {
@@ -135,11 +136,16 @@ PPC_NATIVE_OVERRIDE_VOID(801730cc, GX__GetProjectionv_801730cc, (uint32_t pa), (
 // Matrix Loading
 // ============================================================================
 
-static void LoadPosMtx(const void* raw, uint32_t id) {
+// `model` is the one that the matrix belongs to as number `index`, or 0 if only its place in memory is known.
+static void LoadPosMtx(const void* raw, uint32_t id, uint32_t model = 0, uint32_t index = 0) {
     const auto mtx = GxStream::ReadBEF32Array<12>(raw);
-    GxWorker::Run([mtx, id, raw] {
+    GxWorker::Run([mtx, id, raw, model, index] {
         GXLoadPosMtxImm(mtx.data(), id);
-        GXSetPosMtxSource(id, raw);
+        if (model != 0) {
+            GXSetPosMtxObject(id, model, index);
+        } else {
+            GXSetPosMtxSource(id, raw);
+        }
     });
 }
 
@@ -167,7 +173,9 @@ extern "C" void GX__LoadPosMtxIndx_8017315c(uint32_t mi, uint32_t id) {
     }
     if (base == 0 || stride == 0) return;
     if (const void* raw = GuestToHostPtr(base + mi * stride, 48)) {
-        LoadPosMtx(raw, id);
+        // The worker, which only gets here for arrays the game thread doesn't know, must not look at its list.
+        const bool known = !GxWorker::OnWorker() && aurora_get_frame_interpolation_fps() != 0;
+        LoadPosMtx(raw, id, known ? ModelOfMatrices(base) : 0, mi);
     }
 }
 PPC_NATIVE_OVERRIDE_VOID(8017315c, GX__LoadPosMtxIndx_8017315c, (uint32_t mi, uint32_t id), (mi, id));

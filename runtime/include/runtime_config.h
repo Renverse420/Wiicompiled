@@ -193,8 +193,9 @@ inline bool IsSupportedDlssGeneratedFrames(uint32_t value) {
     return value <= 5;
 }
 
+// Pictures per second: 0 for the game's own 60, 1 for as many as the display shows, or a number of one's own.
 inline bool IsSupportedFrameInterpolationFps(uint32_t value) {
-    return value == 0 || value == 120 || value == 180 || value == 240 || value == 300 || value == 360;
+    return value <= 1 || (value > 60 && value <= 1000);
 }
 
 inline std::optional<std::filesystem::path> ExecutableDirectory() {

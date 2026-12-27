@@ -1,6 +1,9 @@
 // gx_vertex.cpp - Vertex Descriptor and Attribute Functions
 #include "gx_internal.h"
 #include "gx_stream_common.h"
+
+#include <dolphin/gx/GXAurora.h>
+
 #include "gx_vtx_shadow.h"
 #include "fiber_manager.h"
 #include "guest_interrupt_context.h"
@@ -351,6 +354,10 @@ extern "C" void GX__Begin_8016f0f0(uint32_t t, uint32_t vf, uint32_t nv) {
 
 static void GxBeginImpl(uint32_t t, uint32_t vf, uint32_t nv) {
     ApplyAuroraVtxStateForBegin(static_cast<GXVtxFmt>(vf));
+    // Before its quad a particle sets up its material, which draws something invisible of another shape.
+    if (g_hleGxState.particle != 0 && t == GX_QUADS && nv == 4) {
+        GXSetVertexOwner(std::exchange(g_hleGxState.particle, 0));
+    }
     g_hleGxState.currentVtxFmt=(GXVtxFmt)vf; g_hleGxState.currentPrim=(GXPrimitive)t;
     g_hleGxState.vertsRemaining=nv; g_hleGxState.inBegin=nv!=0; g_hleGxState.auroraBeginCalled=false;
     g_hleGxState.fifoReadOffset = 0;

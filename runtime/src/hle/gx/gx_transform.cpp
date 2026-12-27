@@ -1,6 +1,8 @@
 // gx_transform.cpp - Viewport, Projection, and Matrix Functions
 #include "gx_stream_common.h"
 
+#include <dolphin/gx/GXAurora.h>
+
 namespace {
     static void UpdateProjectionVectorFromMatrix(const float* mtxRowMajor, GXProjectionType projType) {
         g_projectionVector[0] = (projType == GX_PERSPECTIVE) ? 0.0f : 1.0f;
@@ -135,7 +137,10 @@ PPC_NATIVE_OVERRIDE_VOID(801730cc, GX__GetProjectionv_801730cc, (uint32_t pa), (
 
 static void LoadPosMtx(const void* raw, uint32_t id) {
     const auto mtx = GxStream::ReadBEF32Array<12>(raw);
-    GxWorker::Run([mtx, id] { GXLoadPosMtxImm(mtx.data(), id); });
+    GxWorker::Run([mtx, id, raw] {
+        GXLoadPosMtxImm(mtx.data(), id);
+        GXSetPosMtxSource(id, raw);
+    });
 }
 
 extern "C" void GX__LoadPosMtxImm_8017310c(uint32_t ma, uint32_t id) {

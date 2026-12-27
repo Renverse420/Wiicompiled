@@ -268,6 +268,8 @@ struct HleGxState {
     uint64_t fifoPendingDrawGeneration = 0;
     uint32_t fifoDirectBytesRemaining = 0;
     uint32_t fifoDirectVertexSize = 0;
+    // The particle that the game is about to draw, for frame interpolation (gx_particles.cpp). 0 for none.
+    uint32_t particle = 0;
 
     void ResetVertex();
     void InvalidateVtxLayoutHash() noexcept {

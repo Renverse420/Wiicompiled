@@ -179,7 +179,8 @@ FrameTrace* Trace() noexcept {
         for (const char* name : kSiteNames) {
             std::fprintf(state.frames, ",w_%s", name);
         }
-        std::fprintf(state.frames, ",pictures,skip_due,skip_admit,late_frames,low_match,delay_ms,prep_ms,gpu_ms,stalls,stride,vblank_ms,refresh_ms\n");
+        std::fprintf(state.frames, ",pictures,skip_due,skip_admit,late_frames,low_match,delay_ms,prep_ms,gpu_ms,stalls,stride,vblank_ms,refresh_ms,"
+                                  "matchable,matches,frozen,moved,turned,spinning,changed,flat,placed,carried,particles,new_particles,cuts\n");
         std::fprintf(state.presents, "t_ms,interval_ms,wait_ms,interpolated,late_ms,slack_ms,wake_late_ms,acquire_ms,call_ms,acq_start_ms,content_ms\n");
         std::thread(WriterMain, &state).detach();
         return &state;
@@ -216,13 +217,17 @@ void WriteTrace(Clock::time_point now, double intervalMs, double busyMs, const F
     aurora_get_display_vblank(&vblankNanos, &periodNanos);
     AuroraPictureTiming pictures{};
     aurora_get_picture_timing(&pictures);
-    Appendf(trace.framesBuf, ",%u,%llu,%llu,%llu,%llu,%.3f,%.3f,%.3f,%llu,%u,%.4f,%.5f\n", diag.pictures,
+    Appendf(trace.framesBuf, ",%u,%llu,%llu,%llu,%llu,%.3f,%.3f,%.3f,%llu,%u,%.4f,%.5f", diag.pictures,
             delta(aurora_get_late_interpolation_slots(), trace.lateSkips),
             delta(aurora_get_admit_refused_interpolation_slots(), trace.admitRefused),
             delta(diag.framesLate, trace.framesLate), delta(diag.framesLowMatch, trace.lowMatch),
             pictures.delayMs, pictures.preparationMs, pictures.pictureWorkMs,
             static_cast<unsigned long long>(pictures.stalls), pictures.stride,
             vblankNanos != 0 ? MsSince(trace.start, vblankNanos) : 0.0, static_cast<double>(periodNanos) / 1e6);
+    Appendf(trace.framesBuf, ",%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%llu\n", diag.matchable, diag.matches, diag.frozen,
+            diag.frozenMoved, diag.frozenTurned, diag.spinning, diag.changed, diag.flat, diag.placed, diag.carried,
+            diag.particles, diag.newParticles,
+            static_cast<unsigned long long>(diag.cuts));
 
     // Enough for a multi-frame stall at 360 FPS; the trace drops rows past this.
     static std::array<AuroraPresentSample, 256> presents{};

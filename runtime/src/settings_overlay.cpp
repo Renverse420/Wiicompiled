@@ -1813,6 +1813,9 @@ void DrawInterpolationSection(uint32_t targetFps) {
                 timing.delayMs, timing.preparationMs, timing.pictureWorkMs);
     ImGui::Text("draws matched %.0f%% (%u/%u, %u candidates)", matchPercent, diagnostics.matches,
                 diagnostics.matchable, diagnostics.candidates);
+    ImGui::Text("particles %u (new %u)   spinning %u   2D %u   textures, lights, colors %u", diagnostics.particles,
+                diagnostics.newParticles, diagnostics.spinning, diagnostics.flat, diagnostics.changed);
+    ImGui::Text("found by their place %u   carried along %u", diagnostics.placed, diagnostics.carried);
     // Matched but rejected by the motion gate: these repeat the end pose in every slot, which looks
     // like duplicated frames while every timing number stays healthy.
     ImGui::TextColored(diagnostics.frozen > 0 ? kWarnColor : ImGui::GetStyleColorVec4(ImGuiCol_Text),

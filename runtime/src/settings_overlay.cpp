@@ -1228,7 +1228,7 @@ const char* DlssStatusText(AuroraDlssStatus status, const char* library) {
 }
 
 void DrawDlssNote(const char* text) {
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 380.0f);
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + Scaled(380.0f));
     ImGui::TextDisabled("%s", text);
     ImGui::PopTextWrapPos();
 }
@@ -1427,9 +1427,9 @@ void DrawGraphicsSettings() {
     }
     ImGui::EndDisabled();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + Scaled(380.0f));
-    ImGui::TextDisabled("More than 60: the game still takes 60 steps a second, and every picture shows the moment it is "
-                        "seen at. \"My monitor\" is the smoothest. A shorter delay shows where things are about to "
-                        "be, so they can overshoot a little when they change direction.");
+    ImGui::TextDisabled("The game itself still runs at 60. The pictures in between show everything where it is at that "
+                        "moment. \"My monitor\" is the smoothest. A shorter delay shows where things are about to be, so "
+                        "they can overshoot a little when they change direction.");
     AuroraPictureTiming pictureTiming{};
     aurora_get_picture_timing(&pictureTiming);
     if (g_frameRate != 0 && pictureTiming.stride != 1) {

@@ -1233,9 +1233,12 @@ void DrawDlssNote(const char* text) {
     ImGui::PopTextWrapPos();
 }
 
-// Only shown with an NVIDIA card on Direct3D 12; no other can run it.
+// Only shown where it can run: with an NVIDIA card on Direct3D 12 and NVIDIA's libraries, which not everybody has. Where
+// it was switched on before, it says what is missing.
 void DrawDlssSettings() {
-    if (!aurora_dlss_possible()) {
+    static const bool installed = aurora_dlss_installed();
+    const bool switchedOn = g_dlssMode->mode != AURORA_DLSS_OFF || g_dlssGeneratedFrames != 0;
+    if (!aurora_dlss_possible() || (!installed && !switchedOn)) {
         return;
     }
     AuroraDlssInfo info{};

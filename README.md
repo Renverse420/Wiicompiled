@@ -1,3 +1,68 @@
+# WiiCompiled for Luminous Redux and CTGP Classic
+
+This is a fork of [WiiCompiled](https://github.com/patchzyy/Wiicompiled), patchzyy's native PC port of Mario Kart Wii.
+The [Luminous & Classic Launcher](https://github.com/Renverse420/Luminous-Classic-Launcher) uses it to build the Windows
+and Mac versions of two custom track packs, [Luminous Redux and CTGP Classic](https://github.com/Renverse420/CTGP-C-Luminous-Pulsar).
+
+> [!IMPORTANT]
+> **You only want to play?** Get the [launcher](https://github.com/Renverse420/Luminous-Classic-Launcher/releases/latest).
+> It downloads what it needs from here by itself. The setups on this fork's Releases page are not meant to be run by hand.
+>
+> **You want the original game or Retro Rewind?** Use the original [WiiCompiled](https://github.com/patchzyy/Wiicompiled)
+> with [Wheel Wizard](https://github.com/TeamWheelWizard/WheelWizard). This fork is only tested with the two packs. Please
+> report its problems [here](https://github.com/Renverse420/Luminous-Classic-Launcher/issues) and not to patchzyy.
+
+| Luminous Redux as a Windows program | NVIDIA's models for DLSS in the F10 bar |
+| :---: | :---: |
+| ![Luminous Redux as a Windows program](https://raw.githubusercontent.com/Renverse420/Luminous-Classic-Launcher/f34aac73/docs/images/native-luminous.jpg) | ![The list of NVIDIA's models](https://raw.githubusercontent.com/Renverse420/Luminous-Classic-Launcher/f34aac73/docs/images/dlss-models.jpg) |
+
+## What is different here
+
+The changes are in the branch `luminous-classic`, on top of WiiCompiled 0.9.14, one commit for each. `main` is patchzyy's
+own. What changes in the renderer is in a fork of its own, [aurora-wiicompiled](https://github.com/Renverse420/aurora-wiicompiled).
+
+For everything that is built with it:
+
+- **Enhanced Frame Interpolation:** as many pictures a second as the monitor shows, or any number from 61 to 1000. Karts,
+  wheels, characters, items, effects, moving textures and the HUD are all where they belong in the pictures in between, and
+  a shorter delay can be picked. patchzyy merged this into WiiCompiled itself on 2026-12-29
+  ([#530](https://github.com/patchzyy/Wiicompiled/pull/530)).
+- **NVIDIA DLSS** on Windows with a GeForce RTX card: Super Resolution (DLAA down to Ultra Performance), Frame Generation
+  from the RTX 40 series on, and a list of NVIDIA's models, all in the F10 bar. Nothing of NVIDIA's is in this repository or
+  its releases. The launcher gets NVIDIA's files by itself. For a build of your own, take `nvngx_dlss.dll` and
+  `nvngx_dlssg.dll` from [NVIDIA's DLSS repository](https://github.com/NVIDIA/DLSS/tree/main/lib/Windows_x86_64/rel), where
+  their license is too, and put them next to the game or into the folder that `dlss_root` under `[paths]` in `Config.toml`
+  names. The first start with them compiles all shaders once more, even while DLSS is off.
+- **The Korean disc** (`RMCK01`) as a fourth release, next to PAL, NTSC-U and NTSC-J. Retro Rewind has no code for it, so
+  that disc gives the plain game, or a mod that has.
+- **Discord never holds the game up.** Without an answer from it, the game used to stand still for a second at every
+  loading screen where a mod says what the player is doing.
+
+For mods:
+
+- Every function that a mod reaches through a pointer is translated. The translator guessed some of them, and a call to one
+  that it missed ended the game.
+- A mod that writes into the game's instructions no longer ends the game, where the translator can tell the address from the
+  code in front of the write. Such a write has no effect in a translated game.
+- Without Retro WFC's login code (its "payload") a mod can still be built. It then shows the game's own connection error on
+  Retro WFC. Before, going online ended the game.
+- That code also stays out of the way of consoles that connect to each other directly, without a server.
+- The name and the icon of a mod's program are build options: `MKW_MOD_NAME` and `MKW_MOD_ICON`.
+
+Each commit says more about what it does and why.
+
+## Credits and license of this fork
+
+WiiCompiled is patchzyy's and its contributors' work, and under the [GNU General Public License v3.0](LICENSE). This fork
+changes it since December 2026 and is under the same license. The renderer is
+[aurora](https://github.com/encounter/aurora) by Luke Street (encounter) and contributors, in patchzyy's version, under the
+MIT License. Everything else that is used is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), and the launcher's README
+[names the sources](https://github.com/Renverse420/Luminous-Classic-Launcher#credits) that the changes are built on.
+
+**What follows is WiiCompiled's own README, unchanged.** "This repository" and the downloads in it are patchzyy's.
+
+---
+
 <img width="4190" height="1232" alt="wiicomplogofinalfinalfinalev2MADEBY_INKWRECK_plzcredit" src="https://github.com/user-attachments/assets/df7a3f2e-5336-479a-b4c0-968dd578726d" />
 
 # WiiCompiled
@@ -22,7 +87,7 @@ anywhere at runtime.
 
 > [!IMPORTANT]
 > There is no Nintendo code, no assets and no game data anywhere in this project or its releases.
-> You need your own legally dumped copy of the PAL, NTSC-U, NTSC-J, or NTSC-K version of the game. Setup only ships the
+> You need your own legally dumped copy of the PAL, NTSC-U, or NTSC-J version of the game. Setup only ships the
 > toolchain, the translation runs on your machine against your disc image, and nothing ever gets
 > uploaded.
 
@@ -50,14 +115,6 @@ The graphics layer is built on
 **High internal resolution.** 
 Play at several times the console's resolution.
 
-**NVIDIA DLSS.** 
-On Windows with a GeForce RTX card, DLSS Super Resolution (DLAA down to Ultra Performance) and, from the RTX 40
-series on, DLSS Frame Generation can be switched on in the F10 bar, which also has a list of NVIDIA's models for Super
-Resolution (`dlss_model` under `[video]`: `automatic`, `m`, `l`, `k`, `j`, `f` or `e`). NVIDIA's libraries are not part of this
-project: get `nvngx_dlss.dll` and `nvngx_dlssg.dll` from [NVIDIA's DLSS repository](https://github.com/NVIDIA/DLSS/tree/main/lib/Windows_x86_64/rel),
-where their license is too, and put them next to the game or into a folder named by `dlss_root` under
-`[paths]` in `Config.toml`. The first start with these files compiles all shaders once more, even while DLSS is off.
-
 **Music ducking.** 
 Start playing something else, Spotify, a YouTube video, and
 the game automatically mutes its own music until the other audio stops. Optional, if you'd
@@ -71,7 +128,6 @@ Press **F10** while the game window has focus:
 - Internal resolution
 - FPS counter
 - MetalFX spatial upscaling on supported macOS GPUs
-- NVIDIA DLSS Super Resolution and Frame Generation on GeForce RTX cards
 - Controller assignment for all four ports
 - Full per-controller button mapping, including the bumpers
 - Dolphin-syntax input expressions and GCPadNew.ini import
@@ -112,13 +168,13 @@ Known limitations of the Wii Remote path:
 - About 20 GB of free disk space during installation (Final game size ~5 GB)
 - macOS 12 (Monterey) or later on Apple Silicon (`arm64`) or Intel (`x86_64-v3`); pre-Haswell Intel CPUs are unsupported
 - On macOS, a Metal-capable GPU and Apple Xcode Command Line Tools (Setup opens Apple's installer when they are missing)
-- A clean, unmodified **PAL `RMCP01`**, **NTSC-U `RMCE01`**, **NTSC-J `RMCJ01`**, or **NTSC-K `RMCK01`** disc image of Mario Kart Wii, dumped by you. ISO, GCM,
+- A clean, unmodified **PAL `RMCP01`**, **NTSC-U `RMCE01`**, or **NTSC-J `RMCJ01`** disc image of Mario Kart Wii, dumped by you. ISO, GCM,
   GCZ, CISO, WBFS, WIA and RVZ are accepted.
 
 > [!NOTE]
 > GPU/CPU minimums are set by driver support and D3D12/Vulkan feature requirements, not by the game's actual demands.
 
-Only the clean PAL, NTSC-U, NTSC-J, and NTSC-K revisions will work. Anything else (patched executables) is rejected outright.
+Only the clean PAL, NTSC-U, and NTSC-J revisions will work. Anything else (NTSC-K, patched executables) is rejected outright.
 
 > [!NOTE]
 > Nobody here will tell you where to get the game. Dumping your own disc is on you, and links to
@@ -136,8 +192,8 @@ launching. The backend itself is deliberately command-line only, Wheel Wizard is
 Download `WiiCompiled-Setup.pkg` from this repository's Releases page and open it. The universal
 package selects the appropriate bundled tools for the host architecture, supporting both Apple Silicon (`arm64`)
 and Intel (`x86_64`) Macs. It installs **WiiCompiled Setup** in Applications; open that app, choose
-your clean PAL `RMCP01`, NTSC-U `RMCE01`, NTSC-J `RMCJ01`, or NTSC-K `RMCK01` disc image, and select either the base game or Retro Rewind. For Retro Rewind, choose the `RetroRewind6` folder
-or its parent folder. Retro Rewind has no code for NTSC-K, so that one gives the base game only.
+your clean PAL `RMCP01`, NTSC-U `RMCE01`, or NTSC-J `RMCJ01` disc image, and select either the base game or Retro Rewind. For Retro Rewind, choose the `RetroRewind6` folder
+or its parent folder.
 
 Setup verifies and extracts the image locally, then translates and compiles the native app on your
 Mac. On a first run it may ask macOS to install Xcode Command Line Tools; complete Apple's installer,
@@ -204,7 +260,7 @@ don't want to risk it right now, setup has to run a static recompiler over the w
 and then throw a C++ compiler at the result. It's a **one-time cost** on your machine.
 
 **Which game version works?**
-Clean PAL `RMCP01`, NTSC-U `RMCE01`, NTSC-J `RMCJ01`, and NTSC-K `RMCK01`. Modified executables are **rejected**. Translating
+Clean PAL `RMCP01`, NTSC-U `RMCE01`, and NTSC-J `RMCJ01`. NTSC-K `RMCK01` and modified executables are **rejected**. Translating
 them against the wrong manifest would give you a subtly broken game that's miserable to debug for us.
 
 **Can I recompile other GameCube/Wii games with it?**

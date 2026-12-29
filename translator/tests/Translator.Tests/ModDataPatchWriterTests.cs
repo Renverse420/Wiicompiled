@@ -126,14 +126,58 @@ public sealed class ModDataPatchWriterTests
         }
     }
 
+    [Fact]
+    public void WriteGuardsTheGamesInstructionsAndNamesTheModulesOwnStores()
+    {
+        BaseSectionMetadata Section(string name, uint start, uint end, bool executable) =>
+            new(name, "main.dol", start, end, executable, !executable, null, 0);
+        BaseFunctionRangeMetadata Function(uint start, string section, params string[] flags) =>
+            new(start, start + 0x20u, "f", section, 0, "test", flags);
+        var manifest = new BaseManifest("test", 1, "RMCP01", "P", "hash", 0,
+            [
+                Section(".text", 0x800072C0u, 0x80244DE0u, executable: true),
+                Section(".init", 0x80004000u, 0x80006460u, executable: true),
+                Section(".data", 0x80258580u, 0x802A4040u, executable: false),
+            ],
+            [Function(0x80004000u, ".init"), Function(0x80005F34u, ".init", "HasKnownTranslation")],
+            "ranges.json");
+        Assert.Equal(
+            [(0x80005F34u, 0x80006460u, "main.dol:.init"), (0x800072C0u, 0x80244DE0u, "main.dol:.text")],
+            ModDataPatchWriter.GuardedExecutableRanges(manifest));
+
+        var root = Path.Combine(Path.GetTempPath(), "mkw-mod-data-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var cppPath = Path.Combine(root, "mod_data_patches.cpp");
+            Write(cppPath, [1, 2, 3, 4], null, manifest: manifest, moduleExecutableStores: [0x8016FBA0u]);
+            var cpp = File.ReadAllText(cppPath).ReplaceLineEndings("\n");
+            Assert.Contains(
+                "    RecompMod::RegisterExecutableRange(0x80005F34u, 0x80006460u, \"main.dol:.init\");\n" +
+                "    RecompMod::RegisterExecutableRange(0x800072C0u, 0x80244DE0u, \"main.dol:.text\");\n" +
+                "    RecompMod::AllowExecutableWrite(0x8016FBA0u);\n}\n", cpp, StringComparison.Ordinal);
+
+            Write(cppPath, [1, 2, 3, 4], null, manifest: manifest);
+            Assert.DoesNotContain("AllowExecutableWrite", File.ReadAllText(cppPath), StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
     private static void Write(
         string path,
         byte[] moduleImage,
         byte[]? digest,
-        string? publishedBlobDirectory = null)
+        string? publishedBlobDirectory = null,
+        BaseManifest? manifest = null,
+        IReadOnlyList<uint>? moduleExecutableStores = null)
     {
         var plan = new KamekPatchPlan { ModuleGuestBase = 0x81700000u, Classifications = [] };
-        var manifest = new BaseManifest("test", 1, "RMCP01", "P", "hash", 0, [], [], "ranges.json");
+        manifest ??= new BaseManifest("test", 1, "RMCP01", "P", "hash", 0, [], [], "ranges.json");
         ModDataPatchWriter.Write(
             path,
             plan,
@@ -148,6 +192,7 @@ public sealed class ModDataPatchWriterTests
             0x81700000u,
             0x81700000u,
             false,
-            publishedBlobDirectory: publishedBlobDirectory);
+            publishedBlobDirectory: publishedBlobDirectory,
+            moduleExecutableStores: moduleExecutableStores);
     }
 }

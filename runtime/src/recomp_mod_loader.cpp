@@ -5,10 +5,12 @@
 #include <cstdlib>
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <sstream>
 #include <filesystem>
+#include <utility>
 
 #include "memory.h"
 #include "ppc_runtime.h"
@@ -72,6 +74,12 @@ bool& PostRelInitializersRan() {
 std::vector<ExecutableRange>& ExecutableRanges() {
     static std::vector<ExecutableRange> ranges;
     return ranges;
+}
+
+// Words of the game's instructions that the mod's own code may store to, and whether it did.
+std::map<uint32_t, bool>& AllowedWrites() {
+    static std::map<uint32_t, bool> words;
+    return words;
 }
 
 void MarkExecutableGuardPages(uint32_t start, uint32_t end) {
@@ -185,6 +193,24 @@ std::optional<ExecutableRange> FindExecutableRange(uint32_t address, size_t leng
         }
     }
     return std::nullopt;
+}
+
+// Whether the translator named every word that this write touches (AllowExecutableWrite).
+bool IsAllowedWrite(uint32_t address, size_t length) {
+    std::lock_guard<std::mutex> lock(ModMutex());
+    auto& allowed = AllowedWrites();
+    const uint32_t firstWord = address & ~3u;
+    const uint32_t lastWord = static_cast<uint32_t>(address + length - 1) & ~3u;
+    for (uint32_t word = firstWord; word <= lastWord; word += 4) {
+        if (!allowed.contains(word)) {
+            return false;
+        }
+    }
+    if (!std::exchange(allowed[firstWord], true)) {
+        RT_LOG(RT_TAG_MOD) << "The mod changed the game's instructions at 0x" << std::hex << std::uppercase << firstWord
+                           << std::dec << ", which has no effect on a translated game" << std::endl;
+    }
+    return true;
 }
 
 bool IsKnownBaseRelLoaderWrite(const ExecutableRange& range) {
@@ -381,6 +407,11 @@ void RegisterExecutableRange(uint32_t start, uint32_t end, std::string name) {
     Memory::RefreshWritableFastPathsForExecutableRanges();
 }
 
+void AllowExecutableWrite(uint32_t address) {
+    std::lock_guard<std::mutex> lock(ModMutex());
+    AllowedWrites().try_emplace(address & ~3u, false);
+}
+
 [[noreturn]] void ReportForbiddenExecutableWrite(uint32_t address, size_t length, uint64_t value,
                                                  const ExecutableRange& range);
 
@@ -394,7 +425,7 @@ bool HandleExecutableWrite(uint32_t address, size_t length, uint64_t value) {
         return false;
     }
 
-    if (IsKnownBaseRelLoaderWrite(*hit)) {
+    if (IsAllowedWrite(address, length) || IsKnownBaseRelLoaderWrite(*hit)) {
         return false;
     }
 

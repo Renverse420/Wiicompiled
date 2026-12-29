@@ -26,7 +26,8 @@ public static class ModDataPatchWriter
         uint? retroWfcInitializerSuccessReturnValue = null,
         string? publishedBlobDirectory = null,
         string? riivolutionXml = null,
-        IReadOnlyList<ModRiivolutionOption>? riivolutionOptions = null)
+        IReadOnlyList<ModRiivolutionOption>? riivolutionOptions = null,
+        IReadOnlyList<uint>? moduleExecutableStores = null)
     {
         var blobAssemblyPath = Path.Combine(
             Path.GetDirectoryName(path) ?? ".",
@@ -101,25 +102,14 @@ public static class ModDataPatchWriter
         EmitStaticPatchHelpers(sb);
         sb.AppendLine();
         sb.AppendLine("void RegisterExecutableRanges() {");
-        var knownFunctionsBySection = baseManifest.Functions
-            .Where(f => f.End > f.Start && f.Flags.Contains("HasKnownTranslation"))
-            .GroupBy(f => f.SourceSection)
-            .ToDictionary(g => g.Key, g => g.OrderBy(f => f.Start).First());
-        foreach (var section in baseManifest.Sections
-                     .Where(s => s.Executable && s.GuestEnd > s.GuestStart)
-                     .OrderBy(s => s.GuestStart))
+        foreach (var (start, end, name) in GuardedExecutableRanges(baseManifest))
         {
-            var guardedStart = knownFunctionsBySection.TryGetValue(section.Name, out var firstFunction)
-                ? firstFunction.Start
-                : section.GuestStart;
-            if (guardedStart >= section.GuestEnd)
-            {
-                continue;
-            }
-
-            var name = $"{section.Source}:{section.Name}";
             sb.AppendLine(
-                $"    RecompMod::RegisterExecutableRange(0x{guardedStart:X8}u, 0x{section.GuestEnd:X8}u, \"{EscapeCxxStringLiteral(name)}\");");
+                $"    RecompMod::RegisterExecutableRange(0x{start:X8}u, 0x{end:X8}u, \"{EscapeCxxStringLiteral(name)}\");");
+        }
+        foreach (var address in moduleExecutableStores ?? [])
+        {
+            sb.AppendLine($"    RecompMod::AllowExecutableWrite(0x{address:X8}u);");
         }
         sb.AppendLine("}");
         sb.AppendLine();
@@ -210,6 +200,29 @@ public static class ModDataPatchWriter
 
         TrackedFs.CreateDirectory(Path.GetDirectoryName(path)!);
         FileOutput.WriteTextIfChanged(path, sb.ToString());
+    }
+
+    /// <summary>
+    /// The game's instructions, which the runtime guards against writes (end exclusive): every executable
+    /// section from its first translated function on.
+    /// </summary>
+    public static IReadOnlyList<(uint Start, uint End, string Name)> GuardedExecutableRanges(BaseManifest baseManifest)
+    {
+        ArgumentNullException.ThrowIfNull(baseManifest);
+
+        var knownFunctionsBySection = baseManifest.Functions
+            .Where(f => f.End > f.Start && f.Flags.Contains("HasKnownTranslation"))
+            .GroupBy(f => f.SourceSection)
+            .ToDictionary(g => g.Key, g => g.OrderBy(f => f.Start).First());
+        return baseManifest.Sections
+            .Where(s => s.Executable && s.GuestEnd > s.GuestStart)
+            .OrderBy(s => s.GuestStart)
+            .Select(s => (
+                Start: knownFunctionsBySection.TryGetValue(s.Name, out var firstFunction) ? firstFunction.Start : s.GuestStart,
+                End: s.GuestEnd,
+                Name: $"{s.Source}:{s.Name}"))
+            .Where(range => range.Start < range.End)
+            .ToArray();
     }
 
     private static void WriteBlobFiles(

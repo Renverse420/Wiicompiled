@@ -2220,6 +2220,16 @@ int RunTranslateModCore(string? outputDirectoryOverride)
         .Select(g => new ModFunctionStart(g.Key, string.Join("; ", g.Select(s => s.Reason).Distinct(StringComparer.Ordinal))))
         .OrderBy(s => s.Address)
         .ToList();
+    var moduleExecutableStores = ModExecutableStores.Find(
+        selected,
+        ModDataPatchWriter.GuardedExecutableRanges(baseManifest).Select(range => (range.Start, range.End)).ToArray());
+    if (moduleExecutableStores.Count > 0)
+    {
+        Console.WriteLine(
+            $"[translator] The mod's own code changes the game's instructions at " +
+            $"{string.Join(", ", moduleExecutableStores.Select(address => $"0x{address:X8}"))} while it runs. " +
+            "Those writes are allowed, but a translated game does not follow them.");
+    }
     var cppFailureCount = 0;
     var emitCpp = enabledFlags.Contains("--emit-cpp");
     var maxThreads = optionValues.GetValueOrDefault("--threads") is { } threadsText
@@ -2281,7 +2291,8 @@ int RunTranslateModCore(string? outputDirectoryOverride)
             "cpp",
             "mod_data_patches_blobs"),
         profile?.Riivolution?.Xml,
-        riivolutionOptions);
+        riivolutionOptions,
+        moduleExecutableStores);
 
     if (emitCpp && cppFailureCount == 0)
     {

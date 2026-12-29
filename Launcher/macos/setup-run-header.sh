@@ -50,7 +50,7 @@ for cached in "$setup_root"/*; do
     [[ -e "$cached" || -L "$cached" ]] || continue
     [[ "$cached" != "$bundle" ]] || continue
     name=${cached##*/}
-    if [[ "$name" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+    if [[ "$name" =~ ^[0-9]+(\.[0-9]+){0,2}(-[0-9A-Za-z.]+)?$ ]]; then
         rm -rf "$cached"
     fi
 done

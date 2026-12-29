@@ -59,8 +59,10 @@ if [[ "$version_supplied" == false ]]; then
         fi
     fi
 fi
-[[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || fail '--version must contain one to three period-separated integers'
-IFS=. read -r version_major version_minor version_patch <<< "$version"
+[[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}(-[0-9A-Za-z.]+)?$ ]] || fail '--version must contain one to three period-separated integers, and may end in a suffix such as -lc1'
+# Apple's tools only take the numbers; the .run reports the whole version.
+package_version=${version%%-*}
+IFS=. read -r version_major version_minor version_patch <<< "$package_version"
 short_version="$version_major.${version_minor:-0}.${version_patch:-0}"
 for tool in pkgbuild productbuild ditto codesign lipo; do command -v "$tool" >/dev/null || fail "required macOS tool unavailable: $tool"; done
 for tool_path in "$nodtool_arm64" "$nodtool_x86_64" "$translator_arm64" "$translator_x86_64" "$setup_arm64" "$setup_x86_64" "$ninja_arm64" "$ninja_x86_64"; do [[ -x "$tool_path" ]] || fail 'each architecture-specific tool must name an executable'; done
@@ -121,7 +123,7 @@ cat > "$app/Contents/Info.plist" <<EOF
 <key>CFBundleName</key><string>WiiCompiled Setup</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$short_version</string>
-<key>CFBundleVersion</key><string>$version</string>
+<key>CFBundleVersion</key><string>$package_version</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 </dict></plist>
 EOF
@@ -229,6 +231,6 @@ if [[ -n "$run_output" ]]; then
     printf 'Created self-extracting setup: %s\n' "$run_output"
 fi
 pkg="$stage/WiiCompiled-Setup-unsigned.pkg"
-DITTONORSRC=1 COPYFILE_DISABLE=1 pkgbuild --root "$stage/root" --identifier org.wiicompiled.setup --version "$version" --install-location / "$pkg"
+DITTONORSRC=1 COPYFILE_DISABLE=1 pkgbuild --root "$stage/root" --identifier org.wiicompiled.setup --version "$package_version" --install-location / "$pkg"
 if [[ -n "$identity" ]]; then productbuild --sign "$identity" --package "$pkg" "$output"; else ditto "$pkg" "$output"; fi
 printf 'Created game-code-free package: %s\n' "$output"

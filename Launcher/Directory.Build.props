@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
-    <!-- The one product version. Release tags must match it. -->
-    <Version>0.9.14</Version>
+    <!-- The one product version. Release tags must match it. This fork's: WiiCompiled's own, then its count. -->
+    <Version>0.9.14-lc1</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

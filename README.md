@@ -18,7 +18,7 @@ and Mac versions of two custom track packs, [Luminous Redux and CTGP Classic](ht
 
 ## What is different here
 
-The changes are in the branch `luminous-classic`, on top of WiiCompiled 0.9.14, one commit for each. `main` is patchzyy's
+The changes are in the branch `luminous-classic`, on top of WiiCompiled 0.9.14, commit by commit. `main` is patchzyy's
 own. What changes in the renderer is in a fork of its own, [aurora-wiicompiled](https://github.com/Renverse420/aurora-wiicompiled).
 
 For everything that is built with it:

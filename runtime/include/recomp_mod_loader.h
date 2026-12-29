@@ -56,7 +56,8 @@ uint32_t CurrentTranslatedExecutionAddress() noexcept;
 
 void RegisterExecutableRange(uint32_t start, uint32_t end, std::string name);
 // A word of the game's instructions that the mod's own code stores to, found by the translator. The value
-// goes to memory, as on a console, and the translated code stays as it is. Any other write ends the game.
+// goes to memory, as on a console, and the translated code stays as it is. A write to a page without such a
+// word ends the game.
 void AllowExecutableWrite(uint32_t address);
 bool HandleExecutableWrite(uint32_t address, size_t length, uint64_t value);
 void CheckExecutableWrite(uint32_t address, size_t length, uint64_t value);

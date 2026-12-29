@@ -15,8 +15,8 @@ public static class ModExecutableStores
 
     /// <summary>
     /// The words of the given ranges (end exclusive) that the module's code stores to, in ascending order.
-    /// Only stores to a fixed address are found: its register is set by a <c>lis</c> (and <c>addi</c>) before
-    /// it, with no other way into the code between them and nothing that could change the register.
+    /// Only stores to a fixed address are found: its register is set by a <c>lis</c> (and <c>addi</c>, <c>mr</c>)
+    /// before it, with no other way into the code between them and nothing that could change the register.
     /// </summary>
     public static IReadOnlyList<uint> Find(KamekChunk chunk, IReadOnlyCollection<(uint Start, uint End)> executableRanges)
     {
@@ -85,6 +85,10 @@ public static class ModExecutableStores
                 }
                 register = fields.GprField1;
             }
+            else if (IsCopy(word) && fields.GprField1 == register) // mr
+            {
+                register = fields.GprField0;
+            }
             else if (MayLoseRegister(word, register))
             {
                 return false;
@@ -104,7 +108,22 @@ public static class ModExecutableStores
             18 => (word & 1u) == 0 || register is 0 or (>= 3 and <= 12),
             // Through LR or CTR, a system call or trap, or no instruction that is known to leave registers alone.
             < 7 or 9 or 17 or 19 or 22 or 30 or 58 or 62 => true,
+            31 when WritesOnlyRa(word) => fields.GprField1 == register,
             _ => PpcRegisterEffects.MayWriteGpr(word, register),
         };
     }
+
+    private static uint ExtendedOpcode(uint word) => word >> 1 & 0x3FFu;
+
+    /// <summary><c>mr</c>: an <c>or</c> of a register with itself.</summary>
+    private static bool IsCopy(uint word) =>
+        word >> 26 == 31 && ExtendedOpcode(word) == 444 && (word >> 21 & 31u) == (word >> 11 & 31u);
+
+    /// <summary>
+    /// The logical, shift and extend instructions with the primary opcode 31, which <c>mr</c> is one of: they
+    /// write RA and read the register that others write. Without telling them apart, a copy of the address
+    /// (<c>mr r3,r26</c>, for a call) would look like a new value in r26.
+    /// </summary>
+    private static bool WritesOnlyRa(uint word) => ExtendedOpcode(word) is
+        24 or 26 or 28 or 60 or 124 or 284 or 316 or 412 or 444 or 476 or 536 or 792 or 824 or 922 or 954;
 }

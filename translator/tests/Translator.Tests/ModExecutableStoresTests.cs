@@ -70,6 +70,25 @@ public sealed class ModExecutableStoresTests
             Blr,
         ]), GameText));
 
+    [Fact]
+    public void ACopyOfTheAddressIsNoNewAddress() =>
+        Assert.Equal([0x8016FBA0u, 0x8016FBA4u], ModExecutableStores.Find(Chunk(
+        [
+            0x3FC08017u, // lis r30,0x8017
+            0x7FC3F378u, // mr r3,r30
+            0x93FEFBA0u, // stw r31,-0x460(r30)
+            0x93E3FBA4u, // stw r31,-0x45C(r3)
+            0x7C7E1B78u, // mr r30,r3: from here on r30 is what r3 is
+            Blr,
+        ]), GameText));
+
+    [Theory]
+    [InlineData(0x7C832378u)] // mr r3,r4
+    [InlineData(0x7C632378u)] // or r3,r3,r4
+    [InlineData(0x5463003Eu)] // rlwinm r3,r3,0,0,31
+    public void ARegisterThatGetsAnotherValueIsNotFollowed(uint between) =>
+        Assert.Empty(ModExecutableStores.Find(Chunk([0x3C608017u, between, 0x93E3FBA0u, Blr]), GameText));
+
     private static KamekChunk Chunk(uint[] words)
     {
         var code = new byte[words.Length * 4];

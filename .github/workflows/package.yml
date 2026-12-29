@@ -12,6 +12,11 @@ name: Package installers
 # build of the same commit must not replace them.
 on:
   workflow_dispatch:
+    inputs:
+      only_mac:
+        description: Only the Mac setup
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,10 +27,12 @@ concurrency:
 
 jobs:
   recompilation:
+    if: ${{ !inputs.only_mac }}
     name: Recompilation test
     uses: ./.github/workflows/recomp-test.yml
 
   linux-appimage:
+    if: ${{ !inputs.only_mac }}
     name: Linux (AppImage, ${{ matrix.arch }})
     strategy:
       fail-fast: false
@@ -70,6 +77,7 @@ jobs:
           archive: false
 
   windows-installer:
+    if: ${{ !inputs.only_mac }}
     name: Windows (installer exe)
     runs-on: windows-latest
     steps:
@@ -95,8 +103,9 @@ jobs:
 
   macos-setup-package:
     name: macOS (universal Setup.pkg)
-    # Only packs: players compile on their own Mac. GitHub has these sooner than its macos-15 ones.
-    runs-on: macos-26
+    # Only packs, for both kinds of Mac: players compile on their own one. GitHub rarely has a free Mac with Apple
+    # silicon, so its tools are only looked at here (lipo) and have to be tried on such a Mac before a release.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
         with:
@@ -107,10 +116,10 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Verify Apple Silicon runner
+      - name: Say which Mac this is
         shell: bash
         run: |
-          test "$(uname -m)" = arm64
+          uname -m
           xcode-select -p
 
       - name: Download pinned Nod tools

@@ -94,6 +94,11 @@ endif()
 
 set(MKW_SETUP_VERSION "" CACHE STRING "WiiCompiled version recorded in the runtime log")
 
+# The mod product, RetroRewind, can be any mod that the translator has a profile for. These two say which one it is.
+set(MKW_MOD_NAME "Retro Rewind" CACHE STRING "The mod's name, for the title of its window")
+set(MKW_MOD_ICON "" CACHE FILEPATH
+    "The mod's icon, .ico on Windows and .png on Linux (default: Retro Rewind's from runtime/resources)")
+
 option(MKW_PLATFORM_TESTS_ONLY "Build host-platform tests without graphics dependencies or game assets" OFF)
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/HostLibraries.cmake")
 if(MKW_PLATFORM_TESTS_ONLY)

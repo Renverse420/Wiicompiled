@@ -143,6 +143,34 @@ const DlssModeItem* g_dlssMode = [] {
                                  [&](const DlssModeItem& item) { return name == item.configName; });
     return it != kDlssModes.end() ? &*it : &kDlssModes.front();
 }();
+struct DlssModelItem {
+    const char* label;
+    const char* configName;
+    AuroraDlssModel model;
+    // How close to a supersampled picture they come was measured in a race; the rest is from NVIDIA's guide.
+    const char* note;
+};
+constexpr std::array<DlssModelItem, 7> kDlssModels = {{
+    {"Automatic", "automatic", AURORA_DLSS_MODEL_AUTOMATIC, nullptr},
+    {"M (transformer, DLSS 4.5)", "m", AURORA_DLSS_MODEL_M,
+     "With L the best picture in this game. Slower on RTX 20 and 30 cards."},
+    {"L (transformer, DLSS 4.5)", "l", AURORA_DLSS_MODEL_L,
+     "As good as M, but the slowest, above all on RTX 20 and 30 cards. Made for Ultra Performance."},
+    {"K (transformer, DLSS 4)", "k", AURORA_DLSS_MODEL_K,
+     "NVIDIA's own choice from DLAA to Balanced. Quicker than M and L, above all on RTX 20 and 30 cards."},
+    {"J (transformer, DLSS 4)", "j", AURORA_DLSS_MODEL_J,
+     "Like K. Moving things leave less of a trail, but it can flicker more."},
+    {"F (older, no transformer)", "f", AURORA_DLSS_MODEL_F,
+     "The quickest, together with E, and softer. NVIDIA is phasing it out."},
+    {"E (older, no transformer)", "e", AURORA_DLSS_MODEL_E,
+     "The quickest, together with F. NVIDIA is phasing it out."},
+}};
+const DlssModelItem* g_dlssModel = [] {
+    const std::string name = RuntimeConfigFile::DlssModel();
+    const auto it = std::find_if(kDlssModels.begin(), kDlssModels.end(),
+                                 [&](const DlssModelItem& item) { return name == item.configName; });
+    return it != kDlssModels.end() ? &*it : &kDlssModels.front();
+}();
 uint32_t g_dlssGeneratedFrames = RuntimeConfigFile::DlssGeneratedFrames();
 // How many the display mode was last chosen for.
 uint32_t g_expectedGeneratedFrames = 0;
@@ -1263,6 +1291,30 @@ void DrawDlssSettings() {
         ImGui::TextDisabled("Renders %ux%u, shows %ux%u.", info.renderWidth, info.renderHeight, info.outputWidth,
                             info.outputHeight);
     }
+    const bool upscales = g_dlssMode->mode != AURORA_DLSS_OFF;
+    ImGui::BeginDisabled(!upscales);
+    if (ImGui::BeginCombo("NVIDIA DLSS model", g_dlssModel->label)) {
+        for (const auto& item : kDlssModels) {
+            const bool selected = g_dlssModel == &item;
+            if (ImGui::Selectable(item.label, selected) && !selected) {
+                g_dlssModel = &item;
+                aurora_set_dlss_model(item.model);
+                RuntimeConfigFile::SetDlssModel(item.configName);
+            }
+            if (selected) {
+                ImGui::SetItemDefaultFocus();
+            }
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+    if (upscales && g_dlssModel->note != nullptr) {
+        DrawDlssNote(g_dlssModel->note);
+    } else if (upscales && (info.superResolution == AURORA_DLSS_STATUS_ACTIVE ||
+                            info.superResolution == AURORA_DLSS_STATUS_WAITING)) {
+        DrawDlssNote(info.model == AURORA_DLSS_MODEL_M ? "Model M here: the best picture in this game."
+                                                       : "The one NVIDIA recommends here.");
+    }
 
     constexpr std::array<const char*, 6> kGeneratedFrames{
         "Off", "2x (120 FPS)", "3x (180 FPS)", "4x (240 FPS)", "5x (300 FPS)", "6x (360 FPS)",
@@ -2265,6 +2317,7 @@ void InitializeRuntimeSettings() noexcept {
     aurora_set_frame_interpolation_ahead(static_cast<float>(g_picturesAhead) / 100.0f);
     aurora_set_scene_layout(kSceneDepthStart, kUnitsPerMeter);
     aurora_set_dlss_mode(g_dlssMode->mode);
+    aurora_set_dlss_model(g_dlssModel->model);
     aurora_set_dlss_generated_frames(g_dlssGeneratedFrames);
     g_expectedGeneratedFrames = aurora_get_dlss_expected_generated_frames();
     aurora_set_display_mode(static_cast<AuroraDisplayMode>(g_displayMode));

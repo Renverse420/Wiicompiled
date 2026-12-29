@@ -56,6 +56,19 @@ int main() {
         if (!Require(config.loadError.empty() && config.dvdRoot == "D:\\Games\\DATA" &&
                          config.nandRoot == "D:\\Games\\NAND", "valid Windows paths were rejected")) return 1;
     }
+    for (const char* model : {"automatic", "e", "f", "j", "k", "l", "m"}) {
+        std::istringstream input(std::string("[video]\ndlss = \"quality\"\ndlss_model = \"") + model + "\"\n");
+        const auto config = RuntimeConfigFile::ParseConfig(input);
+        if (!Require(config.loadError.empty() && config.dlssMode == "quality" && config.dlssModel == model,
+                     "a DLSS model was not read")) return 1;
+    }
+    // Presets NVIDIA has removed or never released, and other values: the game then chooses.
+    for (const char* model : {"\"a\"", "\"d\"", "\"g\"", "\"M\"", "\"\"", "13", "true"}) {
+        std::istringstream input(std::string("[video]\ndlss = \"quality\"\ndlss_model = ") + model + "\n");
+        const auto config = RuntimeConfigFile::ParseConfig(input);
+        if (!Require(config.loadError.empty() && config.dlssMode == "quality" && !config.dlssModel,
+                     "an unknown DLSS model was accepted")) return 1;
+    }
     for (const auto* text : {"", "[video]\nshow_fps = false\n", "[paths]\nnand_root = 'missing'\n"}) {
         std::istringstream input(text);
         const auto config = RuntimeConfigFile::ParseConfig(input);

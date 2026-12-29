@@ -51,6 +51,7 @@ struct RuntimeUserConfig {
     std::optional<uint32_t> frameInterpolationAhead;
     std::optional<bool> metalFxSpatialUpscaling;
     std::optional<std::string> dlssMode;
+    std::optional<std::string> dlssModel;
     std::optional<uint32_t> dlssGeneratedFrames;
     std::optional<bool> skipUnreadyPipelines;
     std::optional<bool> vsync;
@@ -186,6 +187,13 @@ inline bool IsSupportedDisplayMode(std::string_view value) {
 inline bool IsSupportedDlssMode(std::string_view value) {
     static constexpr std::array<std::string_view, 6> values{
         "off", "dlaa", "quality", "balanced", "performance", "ultra_performance",
+    };
+    return std::find(values.begin(), values.end(), value) != values.end();
+}
+
+inline bool IsSupportedDlssModel(std::string_view value) {
+    static constexpr std::array<std::string_view, 7> values{
+        "automatic", "e", "f", "j", "k", "l", "m",
     };
     return std::find(values.begin(), values.end(), value) != values.end();
 }
@@ -521,6 +529,10 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
         value && IsSupportedDlssMode(*value)) {
         config.dlssMode = *value;
     }
+    if (auto value = FindConfigValue<std::string>(document, "video", "dlss_model");
+        value && IsSupportedDlssModel(*value)) {
+        config.dlssModel = *value;
+    }
     if (auto value = FindConfigUint(document, "video", "dlss_generated_frames");
         value && IsSupportedDlssGeneratedFrames(*value)) {
         config.dlssGeneratedFrames = *value;
@@ -793,6 +805,14 @@ inline bool SetDlssMode(std::string value) {
     return WriteSetting("video", "dlss", FormatString(value));
 }
 
+inline bool SetDlssModel(std::string value) {
+    if (!IsSupportedDlssModel(value)) {
+        return false;
+    }
+    Mutable().dlssModel = value;
+    return WriteSetting("video", "dlss_model", FormatString(value));
+}
+
 inline bool SetDlssGeneratedFrames(uint32_t value) {
     if (!IsSupportedDlssGeneratedFrames(value)) {
         return false;
@@ -1055,6 +1075,11 @@ inline float ResolutionMultiplier(float fallback = 1.0f) {
 // NVIDIA DLSS Super Resolution: "off", "dlaa", "quality", "balanced", "performance" or "ultra_performance".
 inline std::string DlssMode(std::string fallback = "off") {
     return Get().dlssMode.value_or(std::move(fallback));
+}
+
+// NVIDIA's network for it: "automatic", or the letter of its "preset": "e", "f", "j", "k", "l" or "m".
+inline std::string DlssModel(std::string fallback = "automatic") {
+    return Get().dlssModel.value_or(std::move(fallback));
 }
 
 // Frames NVIDIA DLSS generates between two of the game's, 0 to 5.

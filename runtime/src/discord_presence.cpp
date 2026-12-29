@@ -7,9 +7,13 @@
 #include <array>
 #include <chrono>
 #include <cctype>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
+#include <exception>
+#include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -65,6 +69,8 @@ bool IsClientId(std::string_view value) {
            std::all_of(value.begin(), value.end(), [](unsigned char ch) { return std::isdigit(ch) != 0; });
 }
 
+// Talks to Discord, which takes its time: a greeting alone can take a second, or never come. So only Worker's thread
+// uses it.
 class Client {
 public:
     void Initialize(const std::string& clientId, const std::string& title) {
@@ -156,11 +162,6 @@ public:
         activity_ = basicActivity_;
         CloseLocked();
         ReconnectAndSendLocked();
-    }
-
-    void Shutdown() {
-        std::lock_guard<std::mutex> lock(mutex_);
-        CloseLocked();
     }
 
 private:
@@ -538,36 +539,109 @@ private:
     bool launchedForJoin_ = false;
 };
 
-Client g_client;
+// The game says at every loading screen what the player is doing, and must not stand still until Discord has heard it.
+// So it only leaves its calls here and goes on. A thread makes them, in the same order, and does all the waiting.
+class Worker {
+public:
+    enum class CallKind { Step, Status, Question };
+
+    void Leave(CallKind kind, std::function<void(Client&)> call) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        // Of statuses in a row that are still waiting here only the newest one matters, and of questions too.
+        if (kind != CallKind::Step && !calls_.empty() && calls_.back().first == kind) {
+            calls_.back().second = std::move(call);
+            return;
+        }
+        calls_.emplace_back(kind, std::move(call));
+        if (!started_) {
+            started_ = true;
+            try {
+                std::thread([this] { Run(); }).detach();
+            } catch (const std::exception&) {
+                // Without a thread there is no status, but a game.
+            }
+        }
+        arrived_.notify_one();
+    }
+
+    std::string TakeJoinSecret(uint32_t waitMilliseconds) {
+        // As in Client: only the first query after a Discord launch may wait.
+        const bool wait = waitMilliseconds != 0 && std::exchange(launchedForJoin_, false);
+        Leave(CallKind::Question, [this, waitMilliseconds](Client& client) {
+            std::string secret = client.TakeJoinSecret(waitMilliseconds);
+            if (!secret.empty()) {
+                std::lock_guard<std::mutex> lock(mutex_);
+                secret_ = std::move(secret);
+                secretArrived_.notify_one();
+            }
+        });
+        std::unique_lock<std::mutex> lock(mutex_);
+        if (wait) {
+            secretArrived_.wait_for(lock, std::chrono::milliseconds(waitMilliseconds), [this] { return !secret_.empty(); });
+        }
+        return std::exchange(secret_, std::string{});
+    }
+
+private:
+    void Run() {
+        std::unique_lock<std::mutex> lock(mutex_);
+        for (;;) {
+            arrived_.wait(lock, [this] { return !calls_.empty(); });
+            const std::function<void(Client&)> call = std::move(calls_.front().second);
+            calls_.pop_front();
+            lock.unlock();
+            try {
+                call(client_);
+            } catch (const std::exception&) {
+                // Discord is never worth the end of a game.
+            }
+            lock.lock();
+        }
+    }
+
+    Client client_;
+    std::mutex mutex_;
+    std::condition_variable arrived_;
+    std::condition_variable secretArrived_;
+    std::deque<std::pair<CallKind, std::function<void(Client&)>>> calls_;
+    std::string secret_;
+    bool launchedForJoin_ = LaunchedForJoin();
+    bool started_ = false;
+};
+
+// Never destroyed, as its thread can still be waiting for Discord when the program ends.
+Worker& g_worker = *new Worker;
 
 } // namespace
 
 void Initialize(const std::string& basicClientId, const std::string& basicTitle) {
-    g_client.Initialize(basicClientId, basicTitle);
+    g_worker.Leave(Worker::CallKind::Step,
+                   [basicClientId, basicTitle](Client& client) { client.Initialize(basicClientId, basicTitle); });
 }
 
 void SetClient(const std::string& clientId) {
-    g_client.SetClient(clientId);
+    g_worker.Leave(Worker::CallKind::Step, [clientId](Client& client) { client.SetClient(clientId); });
 }
 
 void SetActivity(Activity activity) {
-    g_client.SetActivity(std::move(activity));
+    g_worker.Leave(Worker::CallKind::Status,
+                   [activity = std::move(activity)](Client& client) { client.SetActivity(activity); });
 }
 
 void SetJoin(JoinInfo join) {
-    g_client.SetJoin(std::move(join));
+    g_worker.Leave(Worker::CallKind::Step, [join = std::move(join)](Client& client) { client.SetJoin(join); });
 }
 
 std::string TakeJoinSecret(uint32_t waitMilliseconds) {
-    return g_client.TakeJoinSecret(waitMilliseconds);
+    return g_worker.TakeJoinSecret(waitMilliseconds);
 }
 
 void Reset() {
-    g_client.Reset();
+    g_worker.Leave(Worker::CallKind::Step, [](Client& client) { client.Reset(); });
 }
 
 void Shutdown() {
-    g_client.Shutdown();
+    // Discord sees the program end by itself, so the end does not wait for it either.
 }
 
 } // namespace DiscordPresence

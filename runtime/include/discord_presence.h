@@ -40,14 +40,15 @@ struct JoinInfo {
     }
 };
 
+// None of these waits for Discord: a thread of its own does the talking.
 void Initialize(const std::string& basicClientId, const std::string& basicTitle);
 void SetClient(const std::string& clientId);
 void SetActivity(Activity activity);
 // An empty secret withdraws the invite.
 void SetJoin(JoinInfo join);
-// The secret of an invite the local user accepted in Discord, or empty. A non-zero wait only
-// applies when Wheel Wizard launched the game for such an invite, since Discord delivers it
-// shortly after the game connects.
+// The secret of an invite the local user accepted in Discord, or empty; one that arrives meanwhile
+// is there at the next call. A non-zero wait only applies when Wheel Wizard launched the game for
+// such an invite, since Discord delivers it shortly after the game connects.
 std::string TakeJoinSecret(uint32_t waitMilliseconds);
 void Reset();
 void Shutdown();

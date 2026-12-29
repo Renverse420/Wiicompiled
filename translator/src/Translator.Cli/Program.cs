@@ -2061,12 +2061,16 @@ int RunTranslateModCore(string? outputDirectoryOverride)
             Console.WriteLine("[translator] Applied Retro Rewind's NTSC-U ESRB skip statically at 0x80604094.");
         selected = esrb;
     }
-    if (requestedRetroWfc && profile?.RetroWfcLegacyBootstrapHook is { } legacyBootstrapHook)
+    if (profile?.RetroWfcLegacyBootstrapHook is { } legacyBootstrapHook &&
+        (requestedRetroWfc || selected.Commands.Any(command => command.AddressIsAbsolute && command.Address == legacyBootstrapHook)))
     {
+        // The hook downloads the server's code and runs it, which a translated game cannot do.
         selected = RetroWfcBootstrapSuppressor.Suppress(selected, legacyBootstrapHook);
         Console.WriteLine(
             $"[translator] Suppressed legacy Retro WFC payload bootstrap hook at 0x{legacyBootstrapHook:X8}; " +
-            "the shared payload is initialized statically.");
+            (requestedRetroWfc
+                ? "the shared payload is initialized statically."
+                : "no payload is built in, so the game shows its own connection error on Retro WFC."));
     }
     var baseManifest = JsonSerializer.Deserialize<BaseManifest>(TrackedFs.ReadAllText(baseManifestPath))
         ?? throw new InvalidDataException($"Failed to parse base manifest: {baseManifestPath}");

@@ -447,6 +447,51 @@ void TestCancellationAndModes() {
             "source-address receive parked or waited");
 }
 
+// Retro WFC's payload binds a port of its own. As long as nobody is logged in that port counts as taken.
+void TestRetroWfcPortNeedsALogin() {
+    constexpr uint32_t kMatchPointer = 0x8038630Cu; // DWC's stpMatchCnt (PAL)
+    constexpr uint32_t kMatch = kBase + 0x5000u;
+    constexpr uint32_t kServer = kBase + 0x6000u;
+    const auto bindTo = [](uint16_t port) {
+        auto& retained = g_sockets[0];
+        retained = {};
+        retained.native = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        retained.generation = 1;
+        Require(retained.native != kInvalidSocket, "bind fixture failed");
+        Memory::Write32(kData, 0);
+        Memory::Write32(kData + 4, 1);
+        Memory::Write8(kData + 8, 8);
+        Memory::Write8(kData + 9, kWiiAfInet);
+        Memory::Write16(kData + 10, port);
+        Memory::Write32(kData + 12, INADDR_LOOPBACK);
+        const int32_t result = HandleIpTopIoctl(IOCTL_SO_BIND, kData, 16, 0, 0);
+        DeleteWiiSocket(0);
+        return result;
+    };
+    ResetRequest();
+    Memory::Write32(kMatchPointer, 0);
+    Require(bindTo(22137) != -SO_EADDRINUSE, "a port was refused before there was any matchmaking");
+
+    Memory::Write32(kMatchPointer, kMatch);
+    Memory::Write32(kMatch, 0);
+    Require(bindTo(21999) != -SO_EADDRINUSE && bindTo(23000) != -SO_EADDRINUSE &&
+            Memory::Read32(kMatchPointer) == kMatch, "a port of the game's own was refused");
+    Require(bindTo(22137) == -SO_EADDRINUSE, "the payload took its port without a login");
+    Require(Memory::Read32(kMatchPointer) == kMatch, "the game lost its matchmaking data");
+
+    // The connection is there, but it was never made: its address goes, the matchmaking data stays
+    Memory::Write32(kMatch, kServer);
+    Memory::Write32(kServer, 0);
+    Require(bindTo(22000) == -SO_EADDRINUSE, "a connection that was never made counted as a login");
+    Require(Memory::Read32(kMatchPointer) == kMatch && Memory::Read32(kMatch) == 0,
+            "the payload can still find a connection that was never made");
+
+    Memory::Write32(kMatch, kServer);
+    Memory::Write32(kServer, 1);
+    Require(bindTo(22999) != -SO_EADDRINUSE && Memory::Read32(kMatchPointer) == kMatch &&
+            Memory::Read32(kMatch) == kServer, "the payload lost its port after a login");
+}
+
 void TestCloseAndShutdown(bool async) {
     for (int action = 0; action < 3; ++action) {
         Loopback connection;
@@ -478,6 +523,7 @@ int main() {
         TestReceive(false);
         TestReceive(true);
         TestCancellationAndModes();
+        TestRetroWfcPortNeedsALogin();
         TestCloseAndShutdown(false);
         TestCloseAndShutdown(true);
     } catch (const std::exception& error) {

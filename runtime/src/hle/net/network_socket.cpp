@@ -1,4 +1,5 @@
 #include "network_internal.h"
+#include "guest_abi/guest_region.h"
 #include "gx_guest_write.h"
 
 namespace NetworkHle {
@@ -199,6 +200,32 @@ static int32_t HandleInetPton(uint32_t inBuf, uint32_t inLen, uint32_t outBuf, u
     return 1;
 }
 
+// Retro WFC's payload gives the game's socket a port of its own, 22000 and the last three digits of the console's
+// number, and writes what happens in a room into its connection to the server. On a console it arrives with the first
+// login, and a mod can take it out again. In a translated mod it is always there, so it also meets players who never
+// logged in: consoles that are connected directly need the port that was asked for, and have no such connection.
+// Until somebody logs in, that port counts as taken, and the payload keeps the one that was asked for. The address of
+// the connection goes, too, which the payload looks at before every report. The matchmaking data itself stays: it is the
+// game's, and the direct connection uses it.
+static bool IsRetroWfcPortWithoutLogin(uint16_t port) {
+    constexpr uint16_t kFirstPort = 22000;
+    constexpr uint16_t kLastPort = 22999;
+    if (port < kFirstPort || port > kLastPort) {
+        return false;
+    }
+    // DWC's stpMatchCnt. The data begins with the address of the connection to the server, 0 until the login makes it.
+    const uint32_t match = Memory::Read32(MKW_GADDR(8038630C));
+    if (!match) {
+        return false;
+    }
+    const uint32_t server = Memory::Read32(match);
+    if (server && Memory::Read32(server) != 0) {
+        return false;
+    }
+    Memory::Write32(match, 0);
+    return true;
+}
+
 int32_t HandleIpTopIoctl(uint32_t cmd, uint32_t inBuf, uint32_t inLen, uint32_t outBuf, uint32_t outLen) {
     switch (cmd) {
     case IOCTL_SO_INITINTERFACE:
@@ -219,6 +246,9 @@ int32_t HandleIpTopIoctl(uint32_t cmd, uint32_t inBuf, uint32_t inLen, uint32_t 
             return -SO_EBADF;
         }
         sockaddr_in addr = ReadWiiSockAddr(inBuf + 8);
+        if (cmd == IOCTL_SO_BIND && IsRetroWfcPortWithoutLogin(ntohs(addr.sin_port))) {
+            return -SO_EADDRINUSE;
+        }
         const int ret = (cmd == IOCTL_SO_BIND)
             ? bind(s->native, reinterpret_cast<sockaddr*>(&addr), sizeof(addr))
             : connect(s->native, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));

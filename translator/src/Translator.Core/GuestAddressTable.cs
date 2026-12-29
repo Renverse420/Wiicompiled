@@ -9,6 +9,7 @@ public enum GuestRegion
     Pal = 0,
     NtscU = 1,
     NtscJ = 2,
+    NtscK = 3,
 }
 
 public static class GuestRegions
@@ -21,6 +22,7 @@ public static class GuestRegions
     {
         "RMCE01" => GuestRegion.NtscU,
         "RMCJ01" => GuestRegion.NtscJ,
+        "RMCK01" => GuestRegion.NtscK,
         "RMCP01" => GuestRegion.Pal,
         { } id when id.StartsWith("RMC", StringComparison.Ordinal) =>
             throw new InvalidDataException($"Mario Kart Wii release '{gameId}' is not supported."),

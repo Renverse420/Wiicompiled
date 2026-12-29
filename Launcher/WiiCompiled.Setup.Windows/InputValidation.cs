@@ -48,7 +48,7 @@ internal static class InputValidation
             'P' => "PAL",
             'E' => "NTSC-U",
             'J' => "NTSC-J",
-            'K' => "Korea",
+            'K' => "NTSC-K",
             'W' => "Taiwan",
             _ => gameId[3].ToString(),
         }

@@ -168,7 +168,7 @@ public sealed class RuntimeNativeIndexTests
 
         var refined = built.WithKnownPureTypedCalls(sources);
         var table = GuestAddressTable.Load(GuestAddressTable.DefaultPath(sources));
-        foreach (var region in new[] { GuestRegion.Pal, GuestRegion.NtscU, GuestRegion.NtscJ })
+        foreach (var region in new[] { GuestRegion.Pal, GuestRegion.NtscU, GuestRegion.NtscJ, GuestRegion.NtscK })
         {
             var contracts = refined.ForRegion(table, region).ToGuestEffectSet().Contracts;
             Assert.True(contracts[table.Map(0x8017315C, region)].IsCallbackFreeLeaf);

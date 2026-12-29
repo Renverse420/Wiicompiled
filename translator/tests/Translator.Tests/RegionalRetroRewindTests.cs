@@ -63,10 +63,26 @@ public sealed class RegionalRetroRewindTests
             Assert.Throws<InvalidDataException>(() => RetroWfcBootstrapSuppressor.Suppress(chunk, 0x800ED6E8u));
     }
 
+    // Retro Rewind has no code for the Korean release. Its project still has the facts another pack needs.
+    [Fact]
+    public void KoreanProjectKeepsTheProfileOffAndItsFacts()
+    {
+        var source = File.ReadAllText(Path.Combine(ProjectPathsForTests.FindRepositoryRoot(), "projects", "mkwii-ntsc-k", "recomp.yml"));
+        string Field(string name) => Regex.Match(source, $@"(?m)^    {name}: (\S+)\r?$").Groups[1].Value;
+        Assert.Matches(@"(?m)^  retro-rewind:\r?\n    enabled: false\r?$", source);
+        Assert.Equal("RMCK01", Field("requires_game_id"));
+        Assert.Equal(Regex.Match(source, @"sha256: ([0-9a-f]{64})").Groups[1].Value, Field("requires_dol_sha256"));
+        Assert.Equal("K", Field("region"));
+        Assert.Equal(PayloadFiles.PayloadUri("RMCK01"), Field("retro_wfc_payload"));
+        Assert.Equal("0x800ED760", Field("retro_wfc_legacy_bootstrap_hook"));
+        Assert.DoesNotContain("RMCJ", source, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("RMCP01")]
     [InlineData("RMCE01")]
     [InlineData("RMCJ01")]
+    [InlineData("RMCK01")]
     public void StagedPayloadRequiresValidSignatureAndMatchingGame(string gameId)
     {
         var root = Path.Combine(Path.GetTempPath(), $"retro-region-{Guid.NewGuid():N}");
@@ -105,6 +121,7 @@ public sealed class RegionalRetroRewindTests
     [Theory]
     [InlineData("https://rwfc.net/api/wfc/payload?g=RMCED00")]
     [InlineData("https://rwfc.net/api/wfc/payload?g=RMCJD00")]
+    [InlineData("https://rwfc.net/api/wfc/payload?g=RMCKD00")]
     public void OnlyExactRegionalDownloadEndpointsAreAccepted(string uri)
     {
         PayloadFiles.ValidateRetroWfcPayloadUri(uri);

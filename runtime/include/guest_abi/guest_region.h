@@ -19,8 +19,9 @@ enum class Id : uint8_t {
     Pal = 0,
     NtscU = 1,
     NtscJ = 2,
+    NtscK = 3,
 };
-inline constexpr size_t kCount = 3;
+inline constexpr size_t kCount = 4;
 
 struct Row {
     uint32_t address[kCount];
@@ -92,8 +93,10 @@ constexpr Mapping Map(uint32_t pal, Id region) {
 constexpr Row RowOf(uint32_t pal) {
     const Mapping ntscU = Map(pal, Id::NtscU);
     const Mapping ntscJ = Map(pal, Id::NtscJ);
-    return ntscU.found && ntscJ.found ? Row{{pal, ntscU.address, ntscJ.address}}
-                                      : throw "PAL address outside guest_abi/guest_versions.inc";
+    const Mapping ntscK = Map(pal, Id::NtscK);
+    return ntscU.found && ntscJ.found && ntscK.found
+               ? Row{{pal, ntscU.address, ntscJ.address, ntscK.address}}
+               : throw "PAL address outside guest_abi/guest_versions.inc";
 }
 
 } // namespace GuestRegion
@@ -108,7 +111,7 @@ inline Id Current() noexcept { return static_cast<Id>(kMkwGuestRegion); }
 template <uint32_t Pal>
 inline uint32_t Address() noexcept {
     constexpr Row row = RowOf(Pal);
-    if constexpr (row.address[1] == Pal && row.address[2] == Pal) {
+    if constexpr (row.address[1] == Pal && row.address[2] == Pal && row.address[3] == Pal) {
         return Pal;
     } else {
         return row.In(Current());
@@ -119,7 +122,8 @@ inline uint32_t Address() noexcept {
 template <uint32_t Pal>
 inline bool Is(uint32_t target) noexcept {
     constexpr Row row = RowOf(Pal);
-    return (target == row.address[0] || target == row.address[1] || target == row.address[2]) &&
+    return (target == row.address[0] || target == row.address[1] || target == row.address[2] ||
+            target == row.address[3]) &&
            target == row.In(Current());
 }
 
@@ -152,6 +156,7 @@ inline constexpr Facts kFacts[kCount] = {
     {"RMCP01", 'P', 0x524D4350u, 1u, 0x80399180u, "EUR", "RVL-001(EUR)", "LEH", "PAL", "EU"},
     {"RMCE01", 'E', 0x524D4345u, 0u, 0x80394E00u, "USA", "RVL-001(USA)", "LU", "NTSC", "US"},
     {"RMCJ01", 'J', 0x524D434Au, 0u, 0x80398B00u, "JPN", "RVL-001(JPN)", "LJ", "NTSC", "JP"},
+    {"RMCK01", 'K', 0x524D434Bu, 0u, 0x803871A0u, "KOR", "RVL-001(KOR)", "LKH", "NTSC", "KR"},
 };
 
 inline const Facts& CurrentFacts() noexcept { return kFacts[static_cast<size_t>(Current())]; }

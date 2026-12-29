@@ -133,6 +133,7 @@ internal sealed class Installation
         Workspace + @"projects\mkwii\recomp.yml",
         Workspace + @"projects\mkwii-ntsc-u\recomp.yml",
         Workspace + @"projects\mkwii-ntsc-j\recomp.yml",
+        Workspace + @"projects\mkwii-ntsc-k\recomp.yml",
         Workspace + @"runtime\CMakeLists.txt",
         Workspace + @"runtime\assets\dsp\dsp_coef.bin"
     ];

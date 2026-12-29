@@ -11,13 +11,14 @@ public sealed class GuestAddressTableTests
     [InlineData("RMCP01", GuestRegion.Pal)]
     [InlineData("RMCE01", GuestRegion.NtscU)]
     [InlineData("rmcj01", GuestRegion.NtscJ)]
+    [InlineData("RMCK01", GuestRegion.NtscK)]
     [InlineData("RECOMPGEN", GuestRegion.Pal)]
     [InlineData(null, GuestRegion.Pal)]
     public void RegionFollowsTheGameId(string? gameId, GuestRegion expected) =>
         Assert.Equal(expected, GuestRegions.FromGameId(gameId));
 
     [Theory]
-    [InlineData("RMCK01")]
+    [InlineData("RMCW01")]
     [InlineData("RMCP02")]
     public void UnsupportedMarioKartReleasesAreRejected(string gameId) =>
         Assert.Throws<InvalidDataException>(() => GuestRegions.FromGameId(gameId));
@@ -93,6 +94,7 @@ public sealed class GuestAddressTableTests
     [Theory]
     [InlineData(GuestRegion.NtscU, "mkwii-ntsc-u")]
     [InlineData(GuestRegion.NtscJ, "mkwii-ntsc-j")]
+    [InlineData(GuestRegion.NtscK, "mkwii-ntsc-k")]
     public void RepositoryMapAgreesWithRegionMapsAndDataAnchors(GuestRegion region, string project)
     {
         var root = ProjectPathsForTests.FindRepositoryRoot();
@@ -139,6 +141,7 @@ public sealed class GuestAddressTableTests
             [GuestRegion.Pal] = MapEntries(Path.Combine(root, "projects", "mkwii", "MAP.txt")),
             [GuestRegion.NtscU] = MapEntries(Path.Combine(root, "projects", "mkwii-ntsc-u", "MAP.txt")),
             [GuestRegion.NtscJ] = MapEntries(Path.Combine(root, "projects", "mkwii-ntsc-j", "MAP.txt")),
+            [GuestRegion.NtscK] = MapEntries(Path.Combine(root, "projects", "mkwii-ntsc-k", "MAP.txt")),
         };
         foreach (var pal in calls)
         {

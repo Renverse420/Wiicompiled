@@ -12,6 +12,7 @@ public class RetroWfcPayloadLoweringTests
     [InlineData("RMCP01", "P", "RMCPD00")]
     [InlineData("RMCE01", "E", "RMCED00")]
     [InlineData("RMCJ01", "J", "RMCJD00")]
+    [InlineData("RMCK01", "K", "RMCKD00")]
     public void PayloadMustMatchBaseDiscRegion(string gameId, string region, string payloadGame)
     {
         var payload = BuildSharedPayloadFixture();

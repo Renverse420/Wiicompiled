@@ -27,7 +27,7 @@ internal static partial class SelfTests
         Test("Upgrade from older toolkit state and manifest", TestUpgradeFixtures, failures);
     }
 
-    private static readonly string[] FakeProjects = ["mkwii", "mkwii-ntsc-u", "mkwii-ntsc-j"];
+    private static readonly string[] FakeProjects = ["mkwii", "mkwii-ntsc-u", "mkwii-ntsc-j", "mkwii-ntsc-k"];
 
     /// <summary>
     /// Stands in for <c>Translator.Cli list-translation-inputs</c>: the regional projects port from

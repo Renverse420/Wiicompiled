@@ -84,7 +84,8 @@ internal static partial class SelfTests
         [
             new GameRelease { GameId = "RMCP01", DolSha256 = new string('1', 64), RelSha256 = new string('2', 64) },
             new GameRelease { GameId = "RMCE01", DolSha256 = new string('3', 64), RelSha256 = new string('4', 64) },
-            new GameRelease { GameId = "RMCJ01", DolSha256 = new string('5', 64), RelSha256 = new string('6', 64) }
+            new GameRelease { GameId = "RMCJ01", DolSha256 = new string('5', 64), RelSha256 = new string('6', 64) },
+            new GameRelease { GameId = "RMCK01", DolSha256 = new string('9', 64), RelSha256 = new string('a', 64) }
         ]
     };
 
@@ -99,7 +100,7 @@ internal static partial class SelfTests
                 throw new Exception($"{release.GameId} did not select its own release.");
         }
 
-        foreach (var unsupported in new[] { "RMCK01", "RMCP02", "RSBE01" })
+        foreach (var unsupported in new[] { "RMCW01", "RMCP02", "RSBE01" })
         {
             try
             {
@@ -157,7 +158,7 @@ internal static partial class SelfTests
 
         Reject("the previous single-release schema", manifest => manifest.SchemaVersion = 2);
         Reject("no releases", manifest => manifest.SupportedReleases.Clear());
-        Reject("an unsupported release", manifest => manifest.SupportedReleases[0].GameId = "RMCK01");
+        Reject("an unsupported release", manifest => manifest.SupportedReleases[0].GameId = "RMCW01");
         Reject("a missing input digest", manifest => manifest.SupportedReleases[1].RelSha256 = "");
         Reject("a duplicated release", manifest =>
             manifest.SupportedReleases.Add(new GameRelease
@@ -1075,7 +1076,7 @@ internal static partial class SelfTests
             }
             try
             {
-                _ = RetroWfcPayload.PayloadUri("RMCK01");
+                _ = RetroWfcPayload.PayloadUri("RMCW01");
                 throw new Exception("An unsupported release has a Retro-WFC endpoint.");
             }
             catch (InvalidDataException) { }
@@ -1838,7 +1839,7 @@ internal static partial class SelfTests
         Directory.CreateDirectory(Path.Combine(root, "Toolkit", "CMake", "bin"));
         Directory.CreateDirectory(Path.Combine(root, "Toolkit", "Ninja"));
         Directory.CreateDirectory(Path.Combine(root, "Toolkit", "llvm-mingw", "bin"));
-        foreach (var project in new[] { "mkwii", "mkwii-ntsc-u", "mkwii-ntsc-j" })
+        foreach (var project in new[] { "mkwii", "mkwii-ntsc-u", "mkwii-ntsc-j", "mkwii-ntsc-k" })
             Directory.CreateDirectory(Path.Combine(root, "BuildWorkspace", "projects", project));
         Directory.CreateDirectory(Path.Combine(root, "BuildWorkspace", "runtime", "src"));
         Directory.CreateDirectory(Path.Combine(root, "BuildWorkspace", "runtime", "assets", "wii", "shared2",
@@ -1866,7 +1867,7 @@ internal static partial class SelfTests
         File.WriteAllText(Path.Combine(root, "Toolkit", "nodtool.exe"), "tool");
         File.WriteAllText(Path.Combine(root, "BuildWorkspace", "LocalBuild.ps1"), "# build");
         File.WriteAllText(Path.Combine(root, "BuildWorkspace", "NativeBuildFlags.ps1"), "# flags");
-        foreach (var project in new[] { "mkwii", "mkwii-ntsc-u", "mkwii-ntsc-j" })
+        foreach (var project in new[] { "mkwii", "mkwii-ntsc-u", "mkwii-ntsc-j", "mkwii-ntsc-k" })
             File.WriteAllText(Path.Combine(root, "BuildWorkspace", "projects", project, "recomp.yml"), "profiles: {}");
         File.WriteAllText(Path.Combine(root, "BuildWorkspace", "runtime", "CMakeLists.txt"), "cmake_minimum_required(VERSION 3.20)");
         File.WriteAllText(Path.Combine(root, "BuildWorkspace", "runtime", "src", "main.cpp"), "int main();");

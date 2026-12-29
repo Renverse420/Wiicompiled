@@ -30,6 +30,7 @@ public static class RetroWfcPayload
         ["RMCP01"] = "RMCPD00",
         ["RMCE01"] = "RMCED00",
         ["RMCJ01"] = "RMCJD00",
+        ["RMCK01"] = "RMCKD00",
     };
 
     public static IReadOnlyCollection<string> SupportedGameIds => PayloadGames.Keys;

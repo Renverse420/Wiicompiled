@@ -7,9 +7,10 @@ namespace Translator.Core.Mods;
 public sealed record ModFunctionStart(uint Address, string Reason);
 
 /// <summary>
-/// Recovers module entry points from the relocated Kamek image alone. Retro Rewind
-/// packs ship no Code.map, so these heuristics are the only source of module
-/// function boundaries.
+/// Recovers module entry points from the relocated Kamek image and its commands. Retro
+/// Rewind packs ship no Code.map, so these are the only sources of module function
+/// boundaries: the commands name what is called or reached through a pointer
+/// (<see cref="KamekFunctionPointers"/>), heuristics find the rest.
 /// </summary>
 public static class ModFunctionDiscovery
 {
@@ -56,6 +57,11 @@ public static class ModFunctionDiscovery
                     AddImageAddress(KamekAddress.Resolve(command.Arguments[0], moduleGuestBase), command.Id.ToString());
                     break;
             }
+        }
+
+        foreach (var function in KamekFunctionPointers.Find(chunk))
+        {
+            AddCodeAddress(checked(moduleGuestBase + function), "function pointer");
         }
 
         if (chunk.CtorStart <= chunk.CtorEnd && chunk.CtorEnd <= relocatedModuleImage.Length)

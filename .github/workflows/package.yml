@@ -95,7 +95,8 @@ jobs:
 
   macos-setup-package:
     name: macOS (universal Setup.pkg)
-    runs-on: macos-15
+    # Only packs: players compile on their own Mac. GitHub has these sooner than its macos-15 ones.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
         with:

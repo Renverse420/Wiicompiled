@@ -14,7 +14,7 @@ and Mac versions of two custom track packs, [Luminous Redux and CTGP Classic](ht
 
 | Luminous Redux as a Windows program | NVIDIA's models for DLSS in the F10 bar |
 | :---: | :---: |
-| ![Luminous Redux as a Windows program](https://raw.githubusercontent.com/Renverse420/Luminous-Classic-Launcher/f34aac73/docs/images/native-luminous.jpg) | ![The list of NVIDIA's models](https://raw.githubusercontent.com/Renverse420/Luminous-Classic-Launcher/f34aac73/docs/images/dlss-models.jpg) |
+| ![Luminous Redux as a Windows program](https://raw.githubusercontent.com/Renverse420/Luminous-Classic-Launcher/dad2ebc2/docs/images/native-luminous.jpg) | ![The list of NVIDIA's models](https://raw.githubusercontent.com/Renverse420/Luminous-Classic-Launcher/dad2ebc2/docs/images/dlss-models.jpg) |
 
 ## What is different here
 

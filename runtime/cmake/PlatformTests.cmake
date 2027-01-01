@@ -238,6 +238,18 @@ if(TARGET SDL3::SDL3)
     target_link_libraries(mkw_keyboard_typing_tests PRIVATE SDL3::SDL3)
     set_target_properties(mkw_keyboard_typing_tests PROPERTIES UNITY_BUILD OFF)
     add_test(NAME mkw_keyboard_typing_tests COMMAND mkw_keyboard_typing_tests)
+
+    add_executable(mkw_menu_pointer_game_tests
+        "${MKW_TEST_RUNTIME_DIR}/tests/menu_pointer_game_tests.cpp"
+        "${MKW_TEST_RUNTIME_DIR}/src/menu_pointer_state.cpp")
+    target_include_directories(mkw_menu_pointer_game_tests PRIVATE
+        "${MKW_TEST_RUNTIME_DIR}/tests/menu_pointer_support"
+        "${MKW_TEST_RUNTIME_DIR}/include" "${MKW_AURORA_DIR}/include")
+    target_compile_definitions(mkw_menu_pointer_game_tests PRIVATE TARGET_PC=1 AURORA)
+    target_compile_features(mkw_menu_pointer_game_tests PRIVATE cxx_std_20)
+    target_link_libraries(mkw_menu_pointer_game_tests PRIVATE SDL3::SDL3)
+    set_target_properties(mkw_menu_pointer_game_tests PROPERTIES UNITY_BUILD OFF)
+    add_test(NAME mkw_menu_pointer_game_tests COMMAND mkw_menu_pointer_game_tests)
 endif()
 
 if(TARGET gx_fifo_tests)

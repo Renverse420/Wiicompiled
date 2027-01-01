@@ -24,6 +24,8 @@ public:
     void Move(Point place, uint64_t now) noexcept;
     // The mouse left the window. SDL moves it to the window's edge right before that: then that move does not count.
     void Leave(bool lastMoveWasToTheEdge, uint64_t now) noexcept;
+    // The mouse is another program's: a click ends, and wherever it is when it comes back, that is no movement.
+    void Forget() noexcept;
     // True if the click is the hand's. The game must not get it as a controller's button then. A player who has no use
     // for the mouse's buttons otherwise can also bring the hand back with them.
     bool Press(Button button, Point place, bool alsoAController, uint64_t now) noexcept;
@@ -41,8 +43,9 @@ public:
         bool ok = false;
         bool back = false;
     };
-    // Once per frame in which a menu with buttons takes input. framesWithoutDirection: the game's own count.
-    Frame Menu(uint32_t menu, uint32_t framesWithoutDirection, uint64_t now) noexcept;
+    // Once per frame in which a menu with buttons takes input. framesWithoutDirection: the game's own count. hasOwnHand:
+    // the player's controller points at the screen itself, so the mouse only borrows the hand while it is used.
+    Frame Menu(uint32_t menu, uint32_t framesWithoutDirection, bool hasOwnHand, uint64_t now) noexcept;
     // The same for a page without buttons, which only waits for A or B anywhere.
     Frame Page(uint64_t now) noexcept;
     // Where to draw the hand, also while one page follows another.
@@ -67,12 +70,14 @@ private:
     };
 
     bool Inside(uint64_t now) const noexcept;
+    bool MovedAway() const noexcept;
     void Give(Frame& frame) noexcept;
 
     struct Mouse {
         bool known = false;
         Point place;
-        float travel = 0.0f;
+        Point start; // where it lay still before this movement
+        Point last;  // the last place that was not only jitter
         uint64_t movedAt = 0;
         bool resting = false;
     };

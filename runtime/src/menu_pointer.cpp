@@ -14,11 +14,13 @@
 #include "menu_pointer_state.h"
 #include "runtime_config.h"
 
+#include <aurora/aurora.h>
 #include <aurora/input.hpp>
 #include <dolphin/pad.h>
 
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_timer.h>
+#include <SDL3/SDL_video.h>
 
 #include <algorithm>
 #include <array>
@@ -100,6 +102,12 @@ bool Usable() {
     return g_enabled.load(std::memory_order_relaxed) && !InputBindings::InputBlocked();
 }
 
+// Without the keyboard the mouse is another program's, and only crosses the window on its way there.
+bool HasFocus() {
+    SDL_Window* window = aurora_get_window();
+    return window != nullptr && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+}
+
 std::optional<Point> InPicture(Point place) {
     const AuroraWindowSize window = aurora_get_window_size();
     return PointInPicture(place, static_cast<float>(window.width), static_cast<float>(window.height), MkwPictureAspect());
@@ -163,6 +171,13 @@ Player FindPlayer() {
     return player;
 }
 
+// A Wii Remote that points at the screen: it has a hand of its own.
+bool PointsAtScreen(uint32_t controller) {
+    const uint32_t remotes = Memory::Read32(kInputManager) + kWiiControllersOffset;
+    return controller - remotes < kControllersOfAKind * kWiiControllerSize &&
+           (Memory::Read8(controller + kStateOffset) & kPointsAtScreen) != 0;
+}
+
 void PressMenuButtons(uint32_t address, const State::Frame& frame) {
     const uint16_t buttons = static_cast<uint16_t>((frame.ok ? kMenuOk : 0) | (frame.back ? kMenuBack : 0));
     if (buttons != 0) {
@@ -195,7 +210,7 @@ void GiveToMenu(uint32_t menu) {
             framesWithoutDirection = Memory::Read32(slots + slot * kManagerSlotSize + kSlotFramesOffset);
         }
     }
-    const State::Frame frame = g_state.Menu(menu, framesWithoutDirection, Now());
+    const State::Frame frame = g_state.Menu(menu, framesWithoutDirection, PointsAtScreen(player.controller), Now());
     const std::optional<Point> inPicture = frame.pointing ? InPicture(frame.place) : std::nullopt;
     const MkwCanvas canvas = MkwShownCanvas(InRace());
     for (uint32_t slot = 0; slot < kSlots; ++slot) {
@@ -215,15 +230,16 @@ void GiveToMenu(uint32_t menu) {
     }
 }
 
-// A page that only waits for A or B. With keyboard and mouse the player's own keys do that already.
+// A page that only waits for A or B.
 void GiveToPage(uint32_t manager) {
     if (!Usable() || Memory::Read8(manager + kManagerLockedOffset) != 0 || InRace()) {
         return;
     }
     const Player player = FindPlayer();
-    if (player.controller == 0 || player.keyboard) {
+    if (player.controller == 0) {
         return;
     }
+    g_mouseIsController = player.keyboard;
     const State::Frame frame = g_state.Page(Now());
     for (const uint32_t holder : player.holders) {
         if (holder != 0) {
@@ -232,22 +248,27 @@ void GiveToPage(uint32_t manager) {
     }
 }
 
-// The title waits for a controller with A pressed, and that one becomes the first player's. For a click it is the first
-// one that is connected.
+// The title waits for a controller with A pressed, and that one becomes the first player's. A click can only mean the
+// one that is connected. With more of them nobody knows which one the player holds.
 void GiveToTitle(uint32_t input, uint32_t slot) {
     if (!Usable() || slot != 0 || HasKeyboard(0) || HasKeyboard(1) || HasKeyboard(2) || HasKeyboard(3)) {
         return;
     }
-    const State::Frame frame = g_state.Page(Now());
-    for (uint32_t i = 0; frame.ok && i < 2 * kControllersOfAKind; ++i) {
-        const uint32_t controller =
+    uint32_t connected = 0;
+    uint32_t controller = 0;
+    for (uint32_t i = 0; i < 2 * kControllersOfAKind; ++i) {
+        const uint32_t candidate =
             input + (i < kControllersOfAKind
                          ? kWiiControllersOffset + i * kWiiControllerSize
                          : kGameCubeControllersOffset + (i - kControllersOfAKind) * kGameCubeControllerSize);
-        if (Memory::Read8(controller + kConnectedOffset) != 0) {
-            PressMenuButtons(controller + kMenuButtonsOffset, frame);
-            return;
+        if (Memory::Read8(candidate + kConnectedOffset) != 0) {
+            controller = candidate;
+            ++connected;
         }
+    }
+    if (connected == 1) {
+        g_mouseIsController = false;
+        PressMenuButtons(controller + kMenuButtonsOffset, g_state.Page(Now()));
     }
 }
 
@@ -362,7 +383,7 @@ aurora::input::EventResult OnInput(const aurora::input::InputEvent& event, void*
     const Point place{pointer->position.x, pointer->position.y};
     if (pointer->phase == InputEvent::PointerChanged::Phase::Up) {
         g_state.Release(button);
-    } else if (pointer->phase == InputEvent::PointerChanged::Phase::Down && Usable() && InPicture(place) &&
+    } else if (pointer->phase == InputEvent::PointerChanged::Phase::Down && Usable() && HasFocus() && InPicture(place) &&
                g_state.Press(button, place, g_mouseIsController, Now())) {
         return g_mouseIsController ? EventResult::Consume : EventResult::Pass;
     }
@@ -384,12 +405,16 @@ void HandleEvents(const AuroraEvent* events) noexcept {
     if (events == nullptr) {
         return;
     }
+    const bool hasFocus = HasFocus();
     bool movedBefore = false;
     for (const AuroraEvent* event = events; event->type != AURORA_NONE; ++event) {
         bool moved = false;
         if (event->type == AURORA_SDL_EVENT) {
             const SDL_Event& sdl = event->sdl;
-            if (sdl.type == SDL_EVENT_MOUSE_MOTION && sdl.motion.which != SDL_TOUCH_MOUSEID) {
+            const bool motion = sdl.type == SDL_EVENT_MOUSE_MOTION && sdl.motion.which != SDL_TOUCH_MOUSEID;
+            if (sdl.type == SDL_EVENT_WINDOW_FOCUS_LOST || (motion && !hasFocus)) {
+                g_state.Forget();
+            } else if (motion) {
                 g_state.Move({sdl.motion.x, sdl.motion.y}, Now());
                 moved = true;
             } else if (sdl.type == SDL_EVENT_WINDOW_MOUSE_LEAVE) {

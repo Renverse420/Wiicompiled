@@ -37,9 +37,10 @@ struct Run {
     uint64_t now = 1000;
     uint32_t menu = kMenuA;
     uint32_t framesWithoutDirection = 0x80000000u;
+    bool hasOwnHand = false;
 
     State::Frame Frame() {
-        const State::Frame frame = state.Menu(menu, framesWithoutDirection, now);
+        const State::Frame frame = state.Menu(menu, framesWithoutDirection, hasOwnHand, now);
         if (frame.first) {
             framesWithoutDirection = 0x80000000u;
         }
@@ -93,18 +94,76 @@ void TestOnlyMovingWakesIt() {
     Check(!run.Frames(10).pointing, "a hand without a mouse");
     run.Move(100, 100);
     Check(!run.Frame().pointing, "the first place alone is no movement");
-    run.Move(101, 100);
+    run.Move(107, 108);
     Check(!run.Frame().pointing, "a push against the desk brought the hand");
-    for (int i = 0; i < 20; ++i) {
-        run.now += 600;
-        run.Move(100.0f + i % 2, 100);
-        Check(!run.Frame().pointing, "many small pushes brought the hand");
-    }
+    run.now += 600;
+    run.Move(100, 100);
+    Check(!run.Frame().pointing, "two pushes, one after the other, brought the hand");
+    run.Move(97, 99);
+    Check(run.Frame().pointing, "12 points from where it lay are a movement");
+    run.Direction();
+    run.Frame();
     run.Move(140, 90);
     const State::Frame frame = run.Frame();
     Check(frame.pointing && frame.first && Is(frame.place, 140, 90), "moving the mouse did not bring the hand");
     Check(Is(run.state.Hand(run.now), 140, 90), "the hand is not drawn at the mouse");
     Check(run.Frame().pointing && !run.Frame().first, "the hand went away by itself");
+}
+
+// The mouse lies there while the player has a gamepad, and its sensor sees something move.
+void TestJitter() {
+    for (const int gap : {17, 100, 250, 400, 600}) {
+        for (const bool drifts : {false, true}) {
+            Run run;
+            run.Wake();
+            int frames = 0;
+            uint64_t last = 0;
+            for (int i = 0; i < 60 * 30; ++i) { // a direction every two seconds, and how often the hand came after the first
+                if (i % 120 == 0 || i % 120 == 6) run.Direction();
+                if (run.now - last >= static_cast<uint64_t>(gap)) {
+                    last = run.now;
+                    const float place = drifts && gap >= 250 ? static_cast<float>(i) / 15.0f : static_cast<float>(i % 2);
+                    run.Move(100.0f + place, 100);
+                }
+                frames += run.Frame().pointing;
+            }
+            Check(frames == 0, "jitter every " + std::to_string(gap) + " ms took the selection from the controller");
+            Check(run.state.Resting(), "jitter every " + std::to_string(gap) + " ms looks like a mouse in use");
+        }
+    }
+    Run run;
+    run.Wake();
+    for (int i = 0; i < 60 * 6; ++i) {
+        run.Move(100.0f + i % 2, 100);
+        run.Frame();
+    }
+    Check(!run.Frame().pointing, "jitter kept the hand awake");
+}
+
+// A Wii Remote that points at the screen has its own hand.
+void TestWiiRemote() {
+    Run run;
+    run.hasOwnHand = true;
+    run.Frame();
+    run.Move(400, 300);
+    run.Move(402, 300);
+    run.Move(404, 300);
+    Check(!run.Frames(60).pointing, "a bump of the desk replaced the remote's pointer");
+    int frames = 0;
+    for (int i = 0; i < 300; ++i) {
+        if (i < 60) run.Move(404.0f + i, 300); // a second of moving, then it lies still
+        if (i >= 60) run.Move(464.0f + i % 2, 300);
+        frames += run.Frame().pointing;
+    }
+    Check(frames >= 60 - 12 && frames <= 60 + 300 / 17 + 1, "the remote got its pointer back too early or too late");
+    Check(run.state.Resting() && !run.state.Hand(run.now), "the mouse's hand is still there");
+    Check(!run.Frames(10).pointing, "the mouse took the remote's pointer again");
+    Check(run.Press(Button::Ok, 464, 300) == false, "a click of a keyboard player is not the hand's while it is off");
+    run.keyboardPlayer = false;
+    Check(run.Press(Button::Ok, 464, 300), "the mouse's button has no use beside a remote");
+    Check(Is(run.Frame().place, 464, 300) && run.Frames(2).ok, "the click did not come");
+    run.state.Release(Button::Ok);
+    Check(run.Frame().pointing && !run.Frames(30).pointing, "after the click the remote has its pointer back");
 }
 
 void TestDirectionSwitchesItOff() {
@@ -120,10 +179,17 @@ void TestDirectionSwitchesItOff() {
     run.menu = kMenuB;
     run.framesWithoutDirection = 0x80000000u;
     Check(!run.Frames(5).pointing, "the next menu brought the hand back");
-    run.Move(101, 100);
+    run.Move(105, 100);
+    Check(run.state.Resting() && !run.Frame().pointing, "a push is no reason to take the selection back");
+    run.Move(112, 100);
     Check(!run.state.Resting(), "a mouse that is moved does not rest");
-    run.Move(110, 100);
     Check(run.Frame().pointing, "the mouse did not get the hand back");
+    run.Move(120, 100);
+    run.Frame();
+    run.Direction();
+    run.Frame();
+    run.Move(128, 100);
+    Check(!run.Frame().pointing, "a movement from before the direction counted again");
 }
 
 void TestGamepadPlayerClicks() {
@@ -242,8 +308,63 @@ void TestOnlyWhereAMenuIs() {
     run.now += 60000;
     Check(!run.Frame().pointing, "after a race the mouse has to be moved first");
     Check(!run.Press(Button::Ok, 300, 300), "the button for driving became a click in the results");
-    run.Move(305, 300);
+    run.Move(302, 300);
+    run.Move(302, 302);
+    Check(!run.Frame().pointing && !run.Press(Button::Ok, 302, 302), "a shake while driving made it a click in the results");
+    run.Move(309, 309);
     Check(run.Frame().pointing, "the hand did not come back after a race");
+}
+
+// Nothing may be pressed by itself: a click that came too late for its menu is not for the same menu later on.
+void TestClicksThatCameTooLate() {
+    Run run;
+    run.Wake();
+    run.Press(Button::Ok, 100, 100);
+    run.state.Release(Button::Ok);
+    run.now += 300; // the game had something to load
+    Check(run.Frames(3).ok, "a click in front of a slow frame is gone");
+    run.Frames(3);
+    run.now += 200;
+    run.state.Page(run.now);
+    run.Press(Button::Ok, 10, 10);
+    run.state.Release(Button::Ok);
+    run.now += 300;
+    Check(run.state.Page(run.now).ok, "a click on a page in front of a slow frame is gone");
+    run.state.Page(run.now);
+    run.Frames(3);
+    run.now += 60; // closed by a key just before
+    Check(run.Press(Button::Ok, 100, 100), "the click is not the hand's any more");
+    run.state.Release(Button::Ok);
+    run.now += 5000;
+    Check(!run.Frames(10).ok, "the same menu was pressed by itself five seconds later");
+    run.Press(Button::Ok, 100, 100);
+    run.now += 5000; // still held
+    Check(!run.Frames(10).ok, "a held button went on in the same menu five seconds later");
+    run.state.Release(Button::Ok);
+
+    run.now += 200;
+    run.state.Page(run.now);
+    run.now += 60;
+    Check(run.Press(Button::Ok, 10, 10), "the click is not the page's any more");
+    run.state.Release(Button::Ok);
+    run.now += 60000;
+    Check(!run.state.Page(run.now).ok, "the next page closed by itself a minute later");
+
+    // A double click on a button whose menu closes with the first one.
+    for (uint64_t second = 90; second <= 200; second += 10) {
+        Run twice;
+        twice.Wake();
+        twice.Press(Button::Ok, 100, 100);
+        const uint64_t start = twice.now;
+        bool pressed = false;
+        while (!pressed && twice.now < start + 200) pressed = twice.Frame().ok;
+        twice.state.Release(Button::Ok);
+        twice.now = start + second;
+        twice.Press(Button::Ok, 100, 100);
+        twice.state.Release(Button::Ok);
+        twice.now = start + 5000;
+        Check(pressed && !twice.Frames(20).ok, "the second click of a double click came when the menu was there again");
+    }
 }
 
 void TestLeavingTheWindow() {
@@ -258,6 +379,31 @@ void TestLeavingTheWindow() {
     run.Move(120, 130);
     const State::Frame frame = run.Frame();
     Check(frame.pointing && Is(frame.place, 120, 130), "the hand did not come back with the mouse");
+}
+
+// Another program has the mouse.
+void TestForgotten() {
+    Run run;
+    run.Wake();
+    run.Press(Button::Ok, 100, 100);
+    run.Frames(4);
+    run.state.Forget();
+    Check(!run.Frames(4).ok, "a click went on in another program");
+    Check(!run.Frame().pointing && !run.state.Hand(run.now), "the hand stayed without the mouse");
+    run.Move(300, 200);
+    Check(run.Frame().pointing, "the hand did not come back with the mouse");
+    run.Direction();
+    run.Frame();
+    run.state.Forget();
+    Check(!run.state.Resting(), "another program's mouse is hidden");
+    run.now += 60000;
+    run.Frame();
+    run.Move(700, 400);
+    Check(!run.Frame().pointing, "where the mouse was in between counted as a movement");
+    run.Move(701, 400);
+    Check(!run.Frame().pointing, "where the mouse was in between counted as a movement afterwards");
+    run.Move(720, 400);
+    Check(run.Frame().pointing, "the mouse did not bring the hand any more");
 }
 
 void TestDroppedAndSwitchedOff() {
@@ -297,6 +443,8 @@ void TestPages() {
 int main() {
     TestPicture();
     TestOnlyMovingWakesIt();
+    TestJitter();
+    TestWiiRemote();
     TestDirectionSwitchesItOff();
     TestGamepadPlayerClicks();
     TestDirectionOfAnotherMenuDoesNotCount();
@@ -305,7 +453,9 @@ int main() {
     TestQuickClicks();
     TestClickDoesNotReachTheNextMenu();
     TestOnlyWhereAMenuIs();
+    TestClicksThatCameTooLate();
     TestLeavingTheWindow();
+    TestForgotten();
     TestDroppedAndSwitchedOff();
     TestPages();
     if (g_failures == 0) {

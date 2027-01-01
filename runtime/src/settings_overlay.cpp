@@ -1105,6 +1105,14 @@ void DrawPlayerRow(uint32_t port) {
     ImGui::PopID();
 }
 
+void DrawMousePointerSettings() {
+    bool enabled = MenuPointer::Enabled();
+    if (ImGui::Checkbox("Mouse pointer in the menus", &enabled)) {
+        MenuPointer::SetEnabled(enabled);
+    }
+    ImGui::TextDisabled("Moving the mouse brings the hand. Left button: A, right button: B.");
+}
+
 void DrawControllerSettings() {
     ImGui::Dummy(ImVec2(Scaled(460.0f), 0.0f));
     for (uint32_t port = 0; port < PAD_MAX_CONTROLLERS; ++port) {
@@ -1148,6 +1156,7 @@ void DrawControllerSettings() {
     }
 
     ImGui::Spacing();
+    DrawMousePointerSettings();
     controller_mapping_wizard::DrawSetupList();
     DrawWiiRemoteSetup();
     DrawRumbleSettings();
@@ -2248,8 +2257,8 @@ bool IsMouseActivity(const SDL_Event& event) {
 // Runs on the thread that pumps SDL events (the same one that calls Draw), so
 // the SDL cursor calls are safe here.
 void UpdateCursorAutoHide() {
-    const bool shouldHide =
-        !g_topBarVisible && Clock::now() - g_lastMouseActivity >= kCursorAutoHideDelay;
+    const bool shouldHide = !g_topBarVisible && (MenuPointer::HidesCursor() ||
+                                                 Clock::now() - g_lastMouseActivity >= kCursorAutoHideDelay);
     if (shouldHide == g_cursorHidden) {
         return;
     }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "friend_code_keyboard.h"
+#include "menu_pointer.h"
 #include "settings_overlay.h"
 #include "steam_input_layout.h"
 #include "runtime_config.h"
@@ -25,6 +26,14 @@ extern "C" bool g_dynamicAspectRatioEnabled;
 void ConfigureMkwDynamicAspect(bool widescreen, bool forceAspect, uint32_t surfaceWidth, uint32_t surfaceHeight);
 void SetMkwForceAspect(bool enabled);
 void UpdateMkwDynamicAspectSurface(uint32_t surfaceWidth, uint32_t surfaceHeight);
+// The shape of the picture in the window, 0 when it fills the window.
+float MkwPictureAspect();
+// How much of the game's 2D screen is in that picture, from its middle. Races have a wider one than menus at 16:9.
+struct MkwCanvas {
+    float halfWidth;
+    float halfHeight;
+};
+MkwCanvas MkwShownCanvas(bool inRace);
 // Arms the "keep EGG::Frustum's projection scale" flag on every screen that
 // renders to a fixed-size offscreen target. Cheap and idempotent; called from
 // the GX viewport path so it beats bakes that never cross a frame boundary.
@@ -143,6 +152,7 @@ inline void ProcessAuroraEvents(const AuroraEvent* events) {
     }
     settings_overlay::HandleEvents(events);
     FriendCodeKeyboard::HandleEvents(events);
+    MenuPointer::HandleEvents(events);
     SteamInputLayout::HandleEvents(events);
 }
 

@@ -37,6 +37,9 @@ For everything that is built with it:
   that disc gives the plain game, or a mod that has.
 - **Discord never holds the game up.** Without an answer from it, the game used to stand still for a second at every
   loading screen where a mod says what the player is doing.
+- **The mouse in the menus.** It moves the hand that a Wii Remote has there, with A on the left button and B on the right
+  one, also while the player holds a gamepad. Whatever was used last has the selection. In the races the mouse's buttons
+  stay what the player has set. F10 > Controller settings has a switch for it.
 
 For mods:
 

@@ -380,6 +380,13 @@ target_compile_features(mkw_motion_trick_tests PRIVATE cxx_std_17)
 target_compile_options(mkw_motion_trick_tests PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffast-math>)
 add_test(NAME mkw_motion_trick_tests COMMAND mkw_motion_trick_tests)
 
+add_executable(mkw_menu_pointer_tests
+    "${MKW_TEST_RUNTIME_DIR}/tests/menu_pointer_tests.cpp"
+    "${MKW_TEST_RUNTIME_DIR}/src/menu_pointer_state.cpp")
+target_include_directories(mkw_menu_pointer_tests PRIVATE "${MKW_TEST_RUNTIME_DIR}/include")
+target_compile_features(mkw_menu_pointer_tests PRIVATE cxx_std_20)
+add_test(NAME mkw_menu_pointer_tests COMMAND mkw_menu_pointer_tests)
+
 # The known-single float helpers are header-only; check them against the generic
 # single-precision forms with the flags translated shards use. x86 builds one binary per
 # CPU profile below (v2 has no FMA3), every other host one for its own ISA.

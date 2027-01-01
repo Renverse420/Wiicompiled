@@ -110,6 +110,8 @@ struct RuntimeUserConfig {
     // configs written before per-port bindings keep applying to every port unchanged.
     std::array<std::array<std::optional<std::string>, 12>, 4> controllerPortButtons;
     std::optional<bool> rumbleEnabled;
+    // The mouse moves the hand in the menus, like a Wii Remote.
+    std::optional<bool> mousePointer;
     // Shake a motion controller to press the D-pad, like shaking a Wii Remote.
     std::optional<bool> motionTrick;
     std::optional<int32_t> motionTrickSensitivity;
@@ -449,6 +451,7 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
     }
 
     config.rumbleEnabled = FindConfigValue<bool>(document, "controller", "rumble");
+    config.mousePointer = FindConfigValue<bool>(document, "controller", "mouse_pointer");
     config.motionTrick = FindConfigValue<bool>(document, "controller", "motion_trick");
     if (const auto value = FindConfigInt(document, "controller", "motion_trick_sensitivity"); value && *value >= 1 && *value <= 5) {
         config.motionTrickSensitivity = *value;
@@ -937,6 +940,15 @@ inline bool RumbleEnabled(bool fallback = true) {
 inline bool SetRumbleEnabled(bool value) {
     Mutable().rumbleEnabled = value;
     return WriteSetting("controller", "rumble", value ? "true" : "false");
+}
+
+inline bool MousePointerEnabled(bool fallback = true) {
+    return Get().mousePointer.value_or(fallback);
+}
+
+inline bool SetMousePointerEnabled(bool value) {
+    Mutable().mousePointer = value;
+    return WriteSetting("controller", "mouse_pointer", value ? "true" : "false");
 }
 
 inline bool MotionTrickEnabled(bool fallback = false) {

@@ -193,6 +193,17 @@ void UpdateMkwDynamicAspectSurface(uint32_t surfaceWidth, uint32_t surfaceHeight
     ApplyEggScreenRecords(surfaceWidth, surfaceHeight);
 }
 
+float MkwPictureAspect() {
+    using namespace MkwDynamicAspect;
+    return !g_forceAspect ? 0.0f : g_widescreen ? kPresentationAspect169 : kPresentationAspect43;
+}
+
+MkwCanvas MkwShownCanvas(bool inRace) {
+    const uint32_t record = g_widescreen && inRace ? kEggScreenRecord169 : kEggScreenRecord43;
+    return {Memory::Read16(record) * 0.5f,
+            Memory::Read16(record + 0x02u) * 0.5f * std::max(Memory::ReadFloat32(kEggScreenProjScaleY), 1.0f)};
+}
+
 void SetMkwForceAspect(bool enabled) {
     g_requestedForceAspect.store(enabled, std::memory_order_release);
 }

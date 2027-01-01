@@ -151,6 +151,11 @@ int main() {
                      "legacy force_16_9 overrode force_aspect")) return 1;
     }
     {
+        std::istringstream input("[controller]\nmouse_pointer = false\n");
+        const RuntimeUserConfig config = RuntimeConfigFile::ParseConfig(input, "mouse.toml");
+        if (!Require(config.mousePointer == std::optional<bool>{false}, "mouse pointer setting was not loaded")) return 1;
+    }
+    {
         std::istringstream input("[controller]\nmotion_trick = true\nmotion_trick_sensitivity = 5\n");
         const RuntimeUserConfig config = RuntimeConfigFile::ParseConfig(input, "motion.toml");
         if (!Require(config.motionTrick == std::optional<bool>{true} &&

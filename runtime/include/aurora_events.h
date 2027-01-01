@@ -1,6 +1,5 @@
 #pragma once
 
-#include "friend_code_keyboard.h"
 #include "menu_pointer.h"
 #include "settings_overlay.h"
 #include "steam_input_layout.h"
@@ -151,7 +150,6 @@ inline void ProcessAuroraEvents(const AuroraEvent* events) {
         g_mkwDynamicAspectSurfacePending.store(true, std::memory_order_release);
     }
     settings_overlay::HandleEvents(events);
-    FriendCodeKeyboard::HandleEvents(events);
     MenuPointer::HandleEvents(events);
     SteamInputLayout::HandleEvents(events);
 }

@@ -40,6 +40,8 @@ For everything that is built with it:
 - **The mouse in the menus.** It moves the hand that a Wii Remote has there, with A on the left button and B on the right
   one, also while the player holds a gamepad. Whatever was used last has the selection. In the races the mouse's buttons
   stay what the player has set. F10 > Controller settings has a switch for it.
+- **Typing friend codes:** Enter and Escape are OK and Back on the game's number pad now. What is typed there is no longer a
+  button of the controller as well.
 
 For mods:
 
@@ -50,6 +52,8 @@ For mods:
 - Without Retro WFC's login code (its "payload") a mod can still be built. It then shows the game's own connection error on
   Retro WFC. Before, going online ended the game.
 - That code also stays out of the way of consoles that connect to each other directly, without a server.
+- A keyboard or number pad that a mod has in the game can take what is typed on the computer's keyboard: command `0x102` of
+  `/dev/dolphin` (see `runtime/src/hle/storage/nand_isfs.cpp`).
 - The name and the icon of a mod's program are build options: `MKW_MOD_NAME` and `MKW_MOD_ICON`.
 
 Each commit says more about what it does and why.

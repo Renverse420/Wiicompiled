@@ -6,6 +6,7 @@
 #include "host_file.h"
 
 #include "discord_presence.h"
+#include "keyboard_typing.h"
 #include "runtime_log.h"
 
 extern "C" void OSSleepThread_HLE_801aa9b8(CpuContext* ctx);
@@ -75,10 +76,11 @@ static constexpr uint32_t DOLPHIN_IOCTL_DISCORD_SET_CLIENT = 0x07;
 static constexpr uint32_t DOLPHIN_IOCTL_DISCORD_SET_PRESENCE = 0x08;
 static constexpr uint32_t DOLPHIN_IOCTL_DISCORD_RESET = 0x09;
 static constexpr uint32_t DOLPHIN_IOCTL_GET_SYSTEM_TIME = 0x0A;
-// WiiCompiled-only Discord invite commands, far above Dolphin's range. Pulsar only sends them after
-// GET_VERSION reported this device, so real Dolphin never sees them.
+// WiiCompiled-only commands, far above Dolphin's range. Pulsar only sends them after GET_VERSION reported this device,
+// so real Dolphin never sees them. The first two are Discord invites.
 static constexpr uint32_t WIICOMPILED_IOCTL_DISCORD_SET_JOIN = 0x100;
 static constexpr uint32_t WIICOMPILED_IOCTL_DISCORD_TAKE_JOIN = 0x101;
+static constexpr uint32_t WIICOMPILED_IOCTL_TAKE_TYPED_KEYS = 0x102;
 static constexpr uint32_t SHA_IOCTL_INIT = 0;
 static constexpr uint32_t SHA_IOCTL_UPDATE = 1;
 static constexpr uint32_t SHA_IOCTL_FINAL = 2;
@@ -313,6 +315,29 @@ static int32_t HandleDolphinIoctlv(uint32_t cmd, uint32_t numIn, uint32_t numOut
                 return ISFS_EINVAL;
             }
             return ISFS_OK;
+        }
+
+        case WIICOMPILED_IOCTL_TAKE_TYPED_KEYS: {
+            // A mod's own keyboard or number pad asks in every frame while it takes input.
+            // in: u32, 1 for digits only or 2 for text; out: what was typed since the last time, UTF-16 with a 0 at the
+            // end. 0x08 deletes a letter, 0x0D is OK, 0x1B is back. What does not fit comes the next time.
+            if (numIn != 1 || !singleOut(sizeof(char16_t), out)) {
+                return ISFS_EINVAL;
+            }
+            const IosVector modeIn = ReadIosVector(vectorPtr, 0);
+            if (modeIn.size < 4 || !Memory::Contains(modeIn.address, 4)) {
+                return ISFS_EINVAL;
+            }
+            const auto mode = static_cast<KeyboardTyping::Mode>(Memory::Read32(modeIn.address));
+            if (mode != KeyboardTyping::Mode::Digits && mode != KeyboardTyping::Mode::Text) {
+                return ISFS_EINVAL;
+            }
+            std::vector<uint8_t> bytes;
+            for (const char16_t key : KeyboardTyping::Take(mode, out.size / sizeof(char16_t) - 1)) {
+                bytes.insert(bytes.end(), {static_cast<uint8_t>(key >> 8), static_cast<uint8_t>(key & 0xFF)});
+            }
+            bytes.insert(bytes.end(), {0, 0});
+            return WriteGuestBytes(out.address, out.size, bytes.data(), bytes.size()) ? ISFS_OK : ISFS_EINVAL;
         }
 
         case DOLPHIN_IOCTL_GET_SYSTEM_TIME: {

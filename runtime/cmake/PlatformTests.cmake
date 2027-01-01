@@ -227,6 +227,17 @@ if(TARGET SDL3::SDL3)
     target_link_libraries(mkw_pad_trigger_tests PRIVATE SDL3::SDL3)
     set_target_properties(mkw_pad_trigger_tests PROPERTIES UNITY_BUILD OFF)
     add_test(NAME mkw_pad_trigger_tests COMMAND mkw_pad_trigger_tests)
+
+    add_executable(mkw_keyboard_typing_tests
+        "${MKW_TEST_RUNTIME_DIR}/tests/keyboard_typing_tests.cpp"
+        "${MKW_TEST_RUNTIME_DIR}/src/typed_keys.cpp")
+    target_include_directories(mkw_keyboard_typing_tests PRIVATE
+        "${MKW_TEST_RUNTIME_DIR}/include" "${MKW_AURORA_DIR}/include")
+    target_compile_definitions(mkw_keyboard_typing_tests PRIVATE TARGET_PC=1 AURORA)
+    target_compile_features(mkw_keyboard_typing_tests PRIVATE cxx_std_20)
+    target_link_libraries(mkw_keyboard_typing_tests PRIVATE SDL3::SDL3)
+    set_target_properties(mkw_keyboard_typing_tests PROPERTIES UNITY_BUILD OFF)
+    add_test(NAME mkw_keyboard_typing_tests COMMAND mkw_keyboard_typing_tests)
 endif()
 
 if(TARGET gx_fifo_tests)
@@ -386,6 +397,13 @@ add_executable(mkw_menu_pointer_tests
 target_include_directories(mkw_menu_pointer_tests PRIVATE "${MKW_TEST_RUNTIME_DIR}/include")
 target_compile_features(mkw_menu_pointer_tests PRIVATE cxx_std_20)
 add_test(NAME mkw_menu_pointer_tests COMMAND mkw_menu_pointer_tests)
+
+add_executable(mkw_typed_keys_tests
+    "${MKW_TEST_RUNTIME_DIR}/tests/typed_keys_tests.cpp"
+    "${MKW_TEST_RUNTIME_DIR}/src/typed_keys.cpp")
+target_include_directories(mkw_typed_keys_tests PRIVATE "${MKW_TEST_RUNTIME_DIR}/include")
+target_compile_features(mkw_typed_keys_tests PRIVATE cxx_std_20)
+add_test(NAME mkw_typed_keys_tests COMMAND mkw_typed_keys_tests)
 
 # The known-single float helpers are header-only; check them against the generic
 # single-precision forms with the flags translated shards use. x86 builds one binary per

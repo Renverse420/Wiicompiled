@@ -69,6 +69,7 @@
 #include "os_exit.h"
 #include "ppc_runtime.h"
 #include "aurora_events.h"
+#include "keyboard_typing.h"
 #include "wiimote_host.h"
 #include "discord_presence.h"
 #include "steam_input_layout.h"
@@ -1803,6 +1804,7 @@ int RuntimeMain(int argc, char** argv) {
                                       auroraInfo.windowSize.native_fb_height);
         settings_overlay::InitializeRuntimeSettings();
         MenuPointer::Initialize();
+        KeyboardTyping::Initialize();
         if (!g_headless) {
             SteamInputLayout::Initialize(RuntimeConfigFile::SteamInputOverrideEnabled(),
                                          RuntimeConfigFile::SteamInputAppId());

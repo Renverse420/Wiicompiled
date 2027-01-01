@@ -6,6 +6,7 @@
 #include "controller_button_names.h"
 #include "controller_mapping_wizard.h"
 #include "input_bindings.h"
+#include "keyboard_typing.h"
 #include "motion_trick.h"
 #include "game_graphics_options.h"
 #include "hle_stubs.h"
@@ -2348,6 +2349,8 @@ void HandleEvents(const AuroraEvent* events) noexcept {
     if (!events) {
         return;
     }
+    // While a keyboard in the game takes the keys, "\\" and Escape are typed there.
+    const bool typing = KeyboardTyping::Active();
     for (const AuroraEvent* ev = events; ev->type != AURORA_NONE; ++ev) {
         if (ev->type == AURORA_CONTROLLER_ADDED || ev->type == AURORA_CONTROLLER_REMOVED) {
             g_configuredControllerIndices.fill(std::numeric_limits<int32_t>::min());
@@ -2365,13 +2368,13 @@ void HandleEvents(const AuroraEvent* events) noexcept {
             SetTopBarVisible(!g_topBarVisible);
             ApplyInputBlockState();
         }
-        if (!g_rebind.active && g_muteHotkey != PAD_KEY_INVALID &&
+        if (!g_rebind.active && !typing && g_muteHotkey != PAD_KEY_INVALID &&
             IsToggleKey(ev->sdl, static_cast<SDL_Scancode>(g_muteHotkey))) {
             g_audioMuted = !g_audioMuted;
             AudioBackend::Instance().SetMuted(g_audioMuted);
             RuntimeConfigFile::SetAudioMuted(g_audioMuted);
         }
-        if (!g_rebind.active && IsToggleKey(ev->sdl, SDL_SCANCODE_ESCAPE)) {
+        if (!g_rebind.active && !typing && IsToggleKey(ev->sdl, SDL_SCANCODE_ESCAPE)) {
             if (g_restartPromptOpen) {
                 g_restartPromptOpen = false;
             } else if (g_exitPromptOpen) {

@@ -3,6 +3,9 @@
 // The letters come from the key and the player's keyboard layout, not from SDL's text input: that one also brings up a
 // language's input window and, on a Steam Deck, a second keyboard over the game's. Only accents that take two keys are
 // missing that way.
+//
+// No keyboard in the game has Russian, Greek, Arabic, Hebrew or Thai letters. Where the computer's has them, its keys type
+// the letters of an American keyboard, as SDL has them in its events anyway.
 #include "keyboard_typing.h"
 
 #include "input_bindings.h"
@@ -12,6 +15,8 @@
 #include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_timer.h>
+
+#include <string_view>
 
 namespace KeyboardTyping {
 namespace {
@@ -33,7 +38,30 @@ bool IsPaste(const KeyChanged& key) {
         return (key.modifiers & SDL_KMOD_SHIFT) != 0;
     }
     return (key.modifiers & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0 && (key.modifiers & SDL_KMOD_ALT) == 0 &&
-           SDL_GetKeyFromScancode(key.scancode, SDL_KMOD_NONE, false) == SDLK_V;
+           key.keycode == SDLK_V;
+}
+
+// SDL's own test for a keyboard without Latin letters. The keycodes in its events are an American keyboard's then.
+bool HasOtherLetters() {
+    for (const SDL_Scancode key : {SDL_SCANCODE_A, SDL_SCANCODE_B, SDL_SCANCODE_C, SDL_SCANCODE_D}) {
+        if (SDL_GetKeyFromScancode(key, SDL_KMOD_NONE, false) <= 0xFF) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// What the key types on an American keyboard.
+SDL_Keycode American(const KeyChanged& key) {
+    const bool shift = (key.modifiers & SDL_KMOD_SHIFT) != 0;
+    if (key.keycode >= SDLK_A && key.keycode <= SDLK_Z) {
+        const bool capital = shift != ((key.modifiers & SDL_KMOD_CAPS) != 0);
+        return capital ? key.keycode - ('a' - 'A') : key.keycode;
+    }
+    constexpr std::string_view below = "`1234567890-=[]\\;',./";
+    constexpr std::string_view above = "~!@#$%^&*()_+{}|:\"<>?";
+    const size_t at = shift && key.keycode <= 0x7F ? below.find(static_cast<char>(key.keycode)) : std::string_view::npos;
+    return at != std::string_view::npos ? static_cast<SDL_Keycode>(above[at]) : key.keycode;
 }
 
 // The number pad's keys mean the same on every layout, with and without Num Lock.
@@ -80,7 +108,14 @@ char16_t Types(const KeyChanged& key, Mode mode) {
     if (mode == Mode::Digits && key.scancode >= SDL_SCANCODE_1 && key.scancode <= SDL_SCANCODE_0) {
         return static_cast<char16_t>(key.scancode == SDL_SCANCODE_0 ? u'0' : u'1' + (key.scancode - SDL_SCANCODE_1));
     }
-    const SDL_Keycode letter = SDL_GetKeyFromScancode(key.scancode, modifiers, false);
+    SDL_Keycode letter = SDL_GetKeyFromScancode(key.scancode, modifiers, false);
+    if ((modifiers & SDL_KMOD_MODE) == 0 && HasOtherLetters()) {
+        // Such a keyboard can have a sign where the American one has a letter or a digit. A name needs those more.
+        const bool isDigit = key.keycode >= SDLK_0 && key.keycode <= SDLK_9 && (modifiers & SDL_KMOD_SHIFT) == 0;
+        if (letter > 0xFF || isDigit || (key.keycode >= SDLK_A && key.keycode <= SDLK_Z)) {
+            letter = American(key);
+        }
+    }
     const bool isLetter = letter >= u' ' && letter != SDLK_DELETE && letter <= 0xFFFF && (letter < 0xD800 || letter > 0xDFFF);
     return isLetter ? static_cast<char16_t>(letter) : 0;
 }

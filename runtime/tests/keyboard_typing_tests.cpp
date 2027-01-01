@@ -13,29 +13,72 @@
 namespace {
 uint64_t g_now = 1000;
 bool g_blocked = false;
-bool g_french = false;
+enum class Layout { American, Dvorak, French, Russian, Hebrew, Thai } g_layout = Layout::American;
 std::string g_clipboard;
 
-// A bit of an American and of a French keyboard.
+// A bit of each of these keyboards. Which of their letters it is doesn't matter for the last three.
 SDL_Keycode TestKey(SDL_Scancode key, SDL_Keymod modifiers, bool) {
     const bool shift = (modifiers & SDL_KMOD_SHIFT) != 0;
     const bool capital = shift != ((modifiers & SDL_KMOD_CAPS) != 0);
-    if (key == SDL_SCANCODE_Q || key == SDL_SCANCODE_A) {
-        const bool a = (key == SDL_SCANCODE_A) != g_french;
-        return static_cast<SDL_Keycode>((a ? 'a' : 'q') - (capital ? 32 : 0));
+    const bool isLetter = key >= SDL_SCANCODE_A && key <= SDL_SCANCODE_Z;
+    const int number = key - SDL_SCANCODE_A;
+    switch (g_layout) {
+    case Layout::American: break;
+    case Layout::Dvorak:
+        if (key == SDL_SCANCODE_V) return 'k';
+        if (key == SDL_SCANCODE_PERIOD) return 'v';
+        break;
+    case Layout::French:
+        if (key == SDL_SCANCODE_A) return capital ? 'Q' : 'q';
+        if (key == SDL_SCANCODE_Q) return capital ? 'A' : 'a';
+        if (key == SDL_SCANCODE_2) return shift ? '2' : (modifiers & SDL_KMOD_MODE) != 0 ? '~' : 0xE9;
+        if (key == SDL_SCANCODE_0) return shift ? '0' : 0xE0;
+        break;
+    case Layout::Russian:
+        if (isLetter) return (capital ? 0x410 : 0x430) + number;
+        if (key == SDL_SCANCODE_SEMICOLON) return capital ? 0x416 : 0x436;
+        if (key == SDL_SCANCODE_PERIOD) return capital ? 0x42E : 0x44E;
+        if (key == SDL_SCANCODE_SLASH) return shift ? ',' : '.';
+        if (key == SDL_SCANCODE_2 && shift) return '"';
+        if (key == SDL_SCANCODE_3 && shift) return 0x2116;
+        break;
+    case Layout::Hebrew:
+        if (isLetter && shift) return 'A' + number;
+        if (key == SDL_SCANCODE_Q) return '/';
+        if (key == SDL_SCANCODE_W) return '\'';
+        if (key == SDL_SCANCODE_E && (modifiers & SDL_KMOD_MODE) != 0) return 0x20AC;
+        if (isLetter) return 0x5D0 + number;
+        break;
+    case Layout::Thai:
+        if (isLetter) return 0xE01 + number;
+        if (key == SDL_SCANCODE_2) return shift ? 0xE51 : '/';
+        if (key == SDL_SCANCODE_3) return shift ? 0xE52 : '_';
+        break;
     }
-    if (key >= SDL_SCANCODE_A && key <= SDL_SCANCODE_Z) {
-        return static_cast<SDL_Keycode>('a' + (key - SDL_SCANCODE_A) - (capital ? 32 : 0));
-    }
+    if (isLetter) return (capital ? 'A' : 'a') + number;
     switch (key) {
-    case SDL_SCANCODE_2: return g_french ? (shift ? '2' : (modifiers & SDL_KMOD_MODE) != 0 ? '~' : 0xE9) : shift ? '@' : '2';
-    case SDL_SCANCODE_0: return g_french ? (shift ? '0' : 0xE0) : shift ? ')' : '0';
+    case SDL_SCANCODE_2: return shift ? '@' : '2';
+    case SDL_SCANCODE_3: return shift ? '#' : '3';
+    case SDL_SCANCODE_0: return shift ? ')' : '0';
+    case SDL_SCANCODE_SEMICOLON: return shift ? ':' : ';';
+    case SDL_SCANCODE_PERIOD: return shift ? '>' : '.';
+    case SDL_SCANCODE_SLASH: return shift ? '?' : '/';
     case SDL_SCANCODE_SPACE: return SDLK_SPACE;
     case SDL_SCANCODE_BACKSLASH: return '\\';
     case SDL_SCANCODE_TAB: return SDLK_TAB;
     case SDL_SCANCODE_DELETE: return SDLK_DELETE;
     default: return SDL_SCANCODE_TO_KEYCODE(key);
     }
+}
+// The keycode SDL puts into the key's event: without the modifiers, on a French keyboard the digit, and from an American
+// keyboard where the player's has no Latin letters.
+SDL_Keycode EventKey(SDL_Scancode key) {
+    const Layout layout = g_layout;
+    if (layout >= Layout::Russian) g_layout = Layout::American;
+    const bool digit = layout == Layout::French && key >= SDL_SCANCODE_1 && key <= SDL_SCANCODE_0;
+    const SDL_Keycode keycode = TestKey(key, digit ? SDL_KMOD_LSHIFT : SDL_KMOD_NONE, true);
+    g_layout = layout;
+    return keycode;
 }
 char* TestClipboard() {
     char* text = static_cast<char*>(std::malloc(g_clipboard.size() + 1));
@@ -89,6 +132,7 @@ std::u16string Ask(Mode mode = Mode::Text) {
 EventResult Key(SDL_Scancode key, int modifiers, bool pressed, bool repeat = false) {
     return KeyboardTyping::OnInput({.source = {.kind = InputSource::Kind::Keyboard},
                                     .payload = InputEvent::KeyChanged{.scancode = key,
+                                                                      .keycode = EventKey(key),
                                                                       .modifiers = static_cast<SDL_Keymod>(modifiers),
                                                                       .pressed = pressed,
                                                                       .repeat = repeat}},
@@ -115,8 +159,8 @@ void TestLetters() {
           "a key that is no letter");
 }
 
-void TestOtherLayout() {
-    g_french = true;
+void TestFrenchKeyboard() {
+    g_layout = Layout::French;
     Ask();
     Tap(SDL_SCANCODE_Q);
     Tap(SDL_SCANCODE_2);
@@ -134,7 +178,51 @@ void TestOtherLayout() {
     Tap(SDL_SCANCODE_1);
     Tap(SDL_SCANCODE_9);
     Check(Ask(Mode::Digits) == u"2019", "the digits need no Shift on the number pad");
-    g_french = false;
+    g_layout = Layout::American;
+}
+
+void TestOtherLetters() {
+    Ask();
+    g_layout = Layout::Russian;
+    for (const SDL_Scancode key : {SDL_SCANCODE_I, SDL_SCANCODE_V, SDL_SCANCODE_A, SDL_SCANCODE_N}) {
+        Tap(key, key == SDL_SCANCODE_I ? SDL_KMOD_LSHIFT : SDL_KMOD_NONE);
+    }
+    Tap(SDL_SCANCODE_A, SDL_KMOD_CAPS);
+    Tap(SDL_SCANCODE_A, SDL_KMOD_CAPS | SDL_KMOD_LSHIFT);
+    Check(Ask() == u"IvanAa", "a Russian keyboard can't type a name");
+    Tap(SDL_SCANCODE_2);
+    Tap(SDL_SCANCODE_2, SDL_KMOD_LSHIFT);
+    Tap(SDL_SCANCODE_SLASH);
+    Tap(SDL_SCANCODE_SLASH, SDL_KMOD_LSHIFT);
+    Check(Ask() == u"2\".,", "a Russian keyboard's own signs are gone");
+    Tap(SDL_SCANCODE_3, SDL_KMOD_LSHIFT);
+    Tap(SDL_SCANCODE_PERIOD);
+    Tap(SDL_SCANCODE_SEMICOLON);
+    Tap(SDL_SCANCODE_SEMICOLON, SDL_KMOD_LSHIFT);
+    Check(Ask() == u"#.;:", "where a Russian keyboard has a letter and the American one has none");
+    Check(Tap(SDL_SCANCODE_F5) && Tap(SDL_SCANCODE_DELETE) && Tap(SDL_SCANCODE_S, SDL_KMOD_LCTRL) && Ask().empty(),
+          "a key that is no letter on a Russian keyboard");
+
+    g_layout = Layout::Hebrew;
+    for (const SDL_Scancode key : {SDL_SCANCODE_Q, SDL_SCANCODE_W, SDL_SCANCODE_A}) {
+        Tap(key);
+        Tap(key, SDL_KMOD_LSHIFT);
+    }
+    Check(Ask() == u"qQwWaA", "letters that are signs on a Hebrew keyboard");
+    Tap(SDL_SCANCODE_E, SDL_KMOD_MODE);
+    Check(Ask() == u"\u20AC", "Alt Gr on a Hebrew keyboard");
+
+    g_layout = Layout::Thai;
+    Tap(SDL_SCANCODE_A);
+    Tap(SDL_SCANCODE_2);
+    Tap(SDL_SCANCODE_3);
+    Tap(SDL_SCANCODE_2, SDL_KMOD_LSHIFT);
+    Check(Ask() == u"a23@", "digits that are signs on a Thai keyboard");
+    Ask(Mode::Digits);
+    Tap(SDL_SCANCODE_2);
+    Tap(SDL_SCANCODE_A);
+    Check(Ask(Mode::Digits) == u"2", "the number pad and a Thai keyboard");
+    g_layout = Layout::American;
 }
 
 void TestNumberPad() {
@@ -178,6 +266,19 @@ void TestPasting() {
     Ask(Mode::Digits);
     Tap(SDL_SCANCODE_V, SDL_KMOD_LCTRL);
     Check(Ask(Mode::Digits) == u"123456789012", "a code with lines in it");
+    Ask();
+    g_clipboard = "x";
+    for (const Layout layout : {Layout::French, Layout::Russian, Layout::Hebrew, Layout::Thai}) {
+        g_layout = layout;
+        Tap(SDL_SCANCODE_V, SDL_KMOD_LCTRL);
+        Check(Ask() == u"x", "Ctrl and V on another keyboard");
+    }
+    g_layout = Layout::Dvorak;
+    Tap(SDL_SCANCODE_V, SDL_KMOD_LCTRL);
+    Check(Ask().empty(), "Ctrl and K pasted on a Dvorak keyboard");
+    Tap(SDL_SCANCODE_PERIOD, SDL_KMOD_LCTRL);
+    Check(Ask() == u"x", "Ctrl and V on a Dvorak keyboard");
+    g_layout = Layout::American;
 }
 
 void TestOverlayOpen() {
@@ -206,7 +307,8 @@ void TestOtherSources() {
 int main() {
     KeyboardTyping::Initialize();
     TestLetters();
-    TestOtherLayout();
+    TestFrenchKeyboard();
+    TestOtherLetters();
     TestNumberPad();
     TestKeysThatAreNoLetters();
     TestPasting();
